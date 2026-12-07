@@ -1,0 +1,25 @@
+{
+  "route": {
+    "nikke.calendar": null,
+    "nikke.help": null
+  },
+  "p0_sha": null,
+  "tasks": {
+    "P00": {"status": "DONE", "strikes": 0, "commit": "d7ee87afa3280ae6690a55cecfe6c75f37b9f0ad"},
+    "P01": {"status": "TODO", "strikes": 0, "commit": null},
+    "P02": {"status": "TODO", "strikes": 0, "commit": null},
+    "P03": {"status": "TODO", "strikes": 0, "commit": null},
+    "P04": {"status": "TODO", "strikes": 0, "commit": null},
+    "P05": {"status": "TODO", "strikes": 0, "commit": null},
+    "P06": {"status": "TODO", "strikes": 0, "commit": null},
+    "P07": {"status": "TODO", "strikes": 0, "commit": null},
+    "P08": {"status": "TODO", "strikes": 0, "commit": null},
+    "P09": {"status": "TODO", "strikes": 0, "commit": null},
+    "P10": {"status": "TODO", "strikes": 0, "commit": null},
+    "S01": {"status": "TODO", "strikes": 0, "commit": null},
+    "S02": {"status": "TODO", "strikes": 0, "commit": null},
+    "S03": {"status": "TODO", "strikes": 0, "commit": null},
+    "S04": {"status": "TODO", "strikes": 0, "commit": null},
+    "S05": {"status": "TODO", "strikes": 0, "commit": null}
+  }
+}
