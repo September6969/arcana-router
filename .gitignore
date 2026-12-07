@@ -1,0 +1,14 @@
+# 临时参考源码与测试缓存
+_tmp_refs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+htmlcov/
+.venv/
+venv/
