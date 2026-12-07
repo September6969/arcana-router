@@ -12,8 +12,12 @@ from datetime import datetime, time, timezone, tzinfo
 from fractions import Fraction
 from typing import Any, Literal
 
-from core.contracts import RouteDecision, RouteKind
-from dialogue.state import DialogueKey, DialogueStateStore, Reply
+if __package__ == "dialogue":
+    from core.contracts import RouteDecision, RouteKind
+    from dialogue.state import DialogueKey, DialogueStateStore, Reply
+else:
+    from ..core.contracts import RouteDecision, RouteKind
+    from .state import DialogueKey, DialogueStateStore, Reply
 
 
 _STATE_REASONS = {

@@ -1,0 +1,26 @@
+{
+  "enabled": {
+    "description": "是否启用本地对话路由",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭后所有普通消息都交回 AstrBot 原有处理流程。"
+  },
+  "diagnostics_enabled": {
+    "description": "是否允许管理员查看聚合诊断",
+    "type": "bool",
+    "default": true,
+    "hint": "诊断只显示固定原因码计数，不记录消息或身份信息。"
+  },
+  "conversation_cooldown_s": {
+    "description": "群会话内的最短回复间隔（秒）",
+    "type": "int",
+    "default": 5,
+    "hint": "范围 0–3600；0 关闭会话级间隔，用户级冷却仍按语料包设置。"
+  },
+  "timezone": {
+    "description": "对话时间窗使用的 IANA 时区",
+    "type": "string",
+    "default": "UTC",
+    "hint": "例如 Asia/Shanghai 或 America/Chicago。"
+  }
+}
