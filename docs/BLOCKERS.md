@@ -26,3 +26,21 @@
 - 未创建适配器或 `tests/test_checkin.py`；S01 验证命令 `python -m unittest -v tests.test_checkin` 未运行，因为没有实现可安全验收的入口，不能将其记为通过。
 - `🦌`、打卡、管理命令继续由 `E:\Calender_Plugin` 原入口独占；Arcana 不接管、不调用其业务，也不读写其数据库。
 - 只有目标方提供可复核、现存数据库只读、无初始化/昵称写回/渲染写入的公开窄查询接口，或出现受支持的跨插件服务契约后，才具备重新评估条件。
+
+## S03：受限语义运行 — QUARANTINED
+
+- 开卡回退 SHA：`5ec2ca66a533d939147eba7f2dcda68fa72bf572`；检查时分支 `arcana/luna-run`，HEAD 仍为该 SHA，工作区干净。
+
+### 阻塞依据
+
+1. 本卡 DoD 要求真实模型正例、独立精度、资源限额测量，以及过载/缺件/迟到/卸载路径全部通过。全局资源契约要求读取 Linux `MemAvailable` 与 cgroup v1/v2 有效剩余值，2 vCPU / 2 GiB 限额测量是启用语义的门槛。
+2. `python -c "import platform; print(platform.platform()); print(platform.system(), platform.release())"` 显示 `Windows-11-10.0.26100-SP0` / `Windows 11`，不是 Linux 测量目标。
+3. PowerShell `Test-Path '/sys/fs/cgroup'`、`Test-Path '/sys/fs/cgroup/memory.max'`、`Test-Path '/sys/fs/cgroup/cpu.max'` 均为 `False`；因此没有可读取的 cgroup 限额或峰值数据。
+4. `Get-Command docker` 未找到 Docker 命令。`wsl.exe --status` 返回退出码 50，当前无法进入 Linux/WSL 运行真实 cgroup 测量。
+
+### 处置
+
+- 按 S03 DoD 的“无内存证据则隔离”降级，`strikes=0`。未以 Windows RSS、伪造 cgroup 数据或模型替身冒充 2H2G 限额验收。
+- 未创建 `semantic/`、模式配置或 `tests/test_semantic.py`；`python -m unittest -v tests.test_semantic` 未运行，因为没有接入语义运行时。不能将缺失路径记为通过。
+- Arcana 维持 Lite 默认；模型与索引只做 S02 的离线工件验收，不启用语义路由。
+- 要继续 S03，需提供能真实读取 `MemAvailable` 与 cgroup v1/v2 的 Linux 环境，并在目标 2 vCPU / 2 GiB 限额下完成卡片列出的完整运行与资源验收。
