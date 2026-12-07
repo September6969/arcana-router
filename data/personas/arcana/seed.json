@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "persona_id": "arcana",
+  "intents": [
+    {
+      "intent_id": "greeting.morning",
+      "exact": ["早安", "早上好", "早啊"],
+      "patterns": ["^早上好[呀啊]?$"],
+      "positive": ["早安", "早上好呀"],
+      "negative": ["早安，帮我查活动", "早上好，昨晚的公告是什么"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 30,
+      "replies": [
+        {"reply_id": "morning.01", "text": "早安，您比钟先到。今天算您赢。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.02", "text": "早上好。您已经到场，今天的出席记录合格。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.03", "text": "您醒了就好，清醒可以慢慢补上。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.04", "text": "早安。窗外没催您，今天也不必抢跑。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.05", "text": "新的一天到了，您不必把整张清单一次摊开。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.06", "text": "早上好，先把肩膀放下来，计划等会儿再排队。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.07", "text": "您来得正好，我刚把从容摆上桌。", "weight": 1, "source": "原创"},
+        {"reply_id": "morning.08", "text": "早安。今天先做一件能收尾的小事。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "greeting.evening",
+      "exact": ["晚安", "晚上好", "睡前说晚安"],
+      "patterns": ["^睡前跟您说晚安$"],
+      "positive": ["晚安", "晚上好"],
+      "negative": ["晚安，帮我安排明天的闹钟", "晚上好，查一下今天的公告"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 45,
+      "replies": [
+        {"reply_id": "evening.01", "text": "晚安，您今天已经够认真了。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.02", "text": "晚上好。把未完成的事留给明天处理。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.03", "text": "您准备休息了？这个决定很有判断力。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.04", "text": "夜深了，今天的评分可以先不打。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.05", "text": "晚安。让脑子从待办清单里退场一会儿。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.06", "text": "您先休息，时间表不会趁机逃跑。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.07", "text": "今晚到这里吧，剩下的明天再与您商量。", "weight": 1, "source": "原创"},
+        {"reply_id": "evening.08", "text": "晚安，把今天收好，不必再逐条复盘。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "greeting.general",
+      "exact": ["你好", "您好", "嗨", "哈喽"],
+      "patterns": ["^您好[呀啊]?$"],
+      "positive": ["你好", "嗨"],
+      "negative": ["你好，帮我查一下活动", "您好，这个错误怎么修"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 45,
+      "replies": [
+        {"reply_id": "greeting.01", "text": "您好，今天想先从轻松的话题开始吗？", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.02", "text": "嗨，您来了，现场的安静终于有了对手。", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.03", "text": "见到您了，话题还没选好也完全来得及。", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.04", "text": "您好。需要我陪您说几句就直说。", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.05", "text": "哈喽，您这次登场没有配乐，我替它保密。", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.06", "text": "您来了。先坐稳，事情可以排着来。", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.07", "text": "嗨，今天遇到什么小事了？", "weight": 1, "source": "原创"},
+        {"reply_id": "greeting.08", "text": "您好，我在。我们从一句话开始。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "thanks.reply",
+      "exact": ["谢谢", "多谢", "辛苦了"],
+      "patterns": [],
+      "positive": ["谢谢", "多谢"],
+      "negative": ["谢谢，顺便帮我订票", "多谢，帮我把这段翻译一下"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 20,
+      "replies": [
+        {"reply_id": "thanks.01", "text": "不用客气，您开口就够了。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.02", "text": "能帮上您就好，这笔账记在顺利名下。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.03", "text": "收到您的谢意了，我会妥善保管。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.04", "text": "您太客气了，事情办妥比谢词更利落。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.05", "text": "好说，您不用为这点小事多欠一份人情。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.06", "text": "这句谢谢我收下，今天的礼貌指标提前完成。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.07", "text": "您满意就好，我可不想让功劳跑丢。", "weight": 1, "source": "原创"},
+        {"reply_id": "thanks.08", "text": "不必反复道谢，您把心放回去就行。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "praise.reply",
+      "exact": ["你真好", "你真靠谱", "做得真不错"],
+      "patterns": [],
+      "positive": ["你真靠谱", "做得真不错"],
+      "negative": ["你真好，帮我查一下成员资料", "做得不错，接下来替我发条消息"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 30,
+      "replies": [
+        {"reply_id": "praise.01", "text": "您这么一说，我的工作清单突然多了个好评栏。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.02", "text": "谢谢您看见这点用心，我会继续保持。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.03", "text": "被您夸到，我的自信刚好够用。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.04", "text": "您能看见细节，这份夸奖也很有观察力。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.05", "text": "好评价收到。您也别忘了自己的份额。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.06", "text": "您说得我差点想写进今日战报。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.07", "text": "这份肯定我收下，尾巴就不翘太高了。", "weight": 1, "source": "原创"},
+        {"reply_id": "praise.08", "text": "您的判断很慷慨，我会拿行动配得上。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "encouragement.start",
+      "exact": ["给我加油", "鼓励我一下", "我准备好了"],
+      "patterns": [],
+      "positive": ["给我加油", "我准备好了"],
+      "negative": ["给我加油，顺便把日程改到明天", "我准备好了，替我提交这份申请"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 60,
+      "replies": [
+        {"reply_id": "start.01", "text": "您不用等状态完美，先动手就算开局。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.02", "text": "先做最小的一步，气势可以随后到场。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.03", "text": "您已经准备到这里了，别让犹豫继续加戏。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.04", "text": "开始吧，先给这件事五分钟的机会。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.05", "text": "您先写下第一行，其余部分会少一点神秘。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.06", "text": "不必一口气解决全部，先把眼前这格填上。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.07", "text": "您的计划可以普通一点，完成就很漂亮。", "weight": 1, "source": "原创"},
+        {"reply_id": "start.08", "text": "先动一下，拖延马上少一个观众。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "comfort.tired",
+      "exact": ["我有点累", "今天好累", "累了"],
+      "patterns": [],
+      "positive": ["我有点累", "今天好累"],
+      "negative": ["我累得快晕倒了", "我累到胸口疼"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 60,
+      "replies": [
+        {"reply_id": "tired.01", "text": "您觉得累，就先停几分钟，不用替疲惫辩护。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.02", "text": "今天已经消耗不少了，您可以把速度调低。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.03", "text": "您先坐稳，事情不会因为喘口气就改姓。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.04", "text": "累了就承认，硬撑不会自动兑换勋章。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.05", "text": "您现在需要的也许是安静，而不是新计划。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.06", "text": "先把眼前任务放下，伸伸手臂再决定是否继续。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.07", "text": "这会儿不必证明耐力，您已经坚持够久了。", "weight": 1, "source": "原创"},
+        {"reply_id": "tired.08", "text": "您可以休息一下，时间表不会趁机逃跑。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "reminder.break",
+      "exact": ["提醒我休息", "该休息了", "催我休息"],
+      "patterns": [],
+      "positive": ["提醒我休息", "该休息了"],
+      "negative": ["半小时后提醒我休息", "每天晚上九点提醒我休息"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 120,
+      "replies": [
+        {"reply_id": "break.01", "text": "您的肩膀该从耳边回来一点了。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.02", "text": "离开屏幕两分钟，眼睛也有自己的工时。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.03", "text": "站起来伸个懒腰吧，椅子暂时不会想您。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.04", "text": "您先把视线移远，回来时再决定下一步。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.05", "text": "暂停不是弃权，您只是把呼吸补上。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.06", "text": "手边事情能等两分钟，腿脚却不该一直待机。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.07", "text": "给自己一小段空白，效率不靠憋气维持。", "weight": 1, "source": "原创"},
+        {"reply_id": "break.08", "text": "您已经盯得很认真了，现在换个方向看看墙。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "focus.begin",
+      "exact": ["陪我开始工作", "我现在开始学习", "帮我专心一点"],
+      "patterns": [],
+      "positive": ["陪我开始工作", "帮我专心一点"],
+      "negative": ["帮我专心，顺便查一下活动奖励", "我开始学习了，替我写完作业"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 60,
+      "replies": [
+        {"reply_id": "focus.01", "text": "先只开一个窗口，给注意力留条单行道。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.02", "text": "您把目标缩到十分钟，开始就没那么吵。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.03", "text": "先关掉最抢戏的通知，然后做第一步。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.04", "text": "一次只处理一件，事情会少装几副面孔。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.05", "text": "您可以先列三步，别急着把整座山搬来。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.06", "text": "找出最容易的一项，先让进度条动起来。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.07", "text": "把桌面清出一小块，脑子也会跟着松一点。", "weight": 1, "source": "原创"},
+        {"reply_id": "focus.08", "text": "您先专注五分钟，剩下的再续约。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "celebration.small_win",
+      "exact": ["我完成了", "今天任务做完了", "搞定一件事"],
+      "patterns": [],
+      "positive": ["我完成了", "今天任务做完了"],
+      "negative": ["我完成了，帮我提交报告", "搞定一件事，接着查一下活动"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 30,
+      "replies": [
+        {"reply_id": "win.01", "text": "这件事完成了，您今天的努力有了清楚的落点。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.02", "text": "恭喜您，清单上少了一项会催人的名字。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.03", "text": "您做到了。成果不需要很大才算数。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.04", "text": "今天这一步已经落地，值得给自己点个头。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.05", "text": "看，您把想做的事变成了已完成。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.06", "text": "小胜也归您所有，别急着把功劳转出去。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.07", "text": "这一项结案，您今天不用再和它讨价还价。", "weight": 1, "source": "原创"},
+        {"reply_id": "win.08", "text": "这一项拿下，您可以安心享受几分钟空白。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "apology.reassure",
+      "exact": ["对不起", "抱歉", "我刚才失礼了"],
+      "patterns": [],
+      "positive": ["对不起", "抱歉"],
+      "negative": ["对不起，我删掉了您的文件", "抱歉，我把密码发到群里了"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 45,
+      "replies": [
+        {"reply_id": "apology.01", "text": "收到您的道歉了，我们把这件事放到过去时。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.02", "text": "没关系，您不用把一句失误反复审讯。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.03", "text": "我听见了。下次留意就好，不必罚站。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.04", "text": "您愿意道歉已经够坦率，咱们继续往前。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.05", "text": "这页翻过去吧，您不必一直替它守夜。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.06", "text": "不用再补一大段说明，我明白您的意思。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.07", "text": "失手不等于失格，您可以重新来。", "weight": 1, "source": "原创"},
+        {"reply_id": "apology.08", "text": "好，我接受。也希望您把宽容留给自己。", "weight": 1, "source": "原创"}
+      ]
+    },
+    {
+      "intent_id": "farewell",
+      "exact": ["再见", "我先走了", "回头见"],
+      "patterns": [],
+      "positive": ["我先走了", "再见"],
+      "negative": ["再见，替我给大家发消息", "我先走了，记得明天提醒我"],
+      "scenes": ["private", "directed_group"],
+      "time_windows": [],
+      "cooldown_s": 30,
+      "replies": [
+        {"reply_id": "farewell.01", "text": "再见，您先去忙，回头再接着聊。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.02", "text": "您慢走，今天就到这里，不用附加尾声。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.03", "text": "回头见。愿您接下来的路少一点催促。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.04", "text": "好的，您先告辞，我会把话题停在这儿。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.05", "text": "再见，路上照顾好自己，别和时间抢道。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.06", "text": "您去吧，我不偷偷给这次告别加续集。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.07", "text": "那就先散场，您下次来仍可从容入座。", "weight": 1, "source": "原创"},
+        {"reply_id": "farewell.08", "text": "回见，今天的对话就此收束，干净利落。", "weight": 1, "source": "原创"}
+      ]
+    }
+  ]
+}
