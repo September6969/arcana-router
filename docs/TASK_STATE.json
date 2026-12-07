@@ -1,12 +1,12 @@
 {
   "route": {
-    "nikke.calendar": null,
-    "nikke.help": null
+    "nikke.calendar": "C",
+    "nikke.help": "C"
   },
   "p0_sha": null,
   "tasks": {
     "P00": {"status": "DONE", "strikes": 0, "commit": "d7ee87afa3280ae6690a55cecfe6c75f37b9f0ad"},
-    "P01": {"status": "TODO", "strikes": 0, "commit": null},
+    "P01": {"status": "DONE", "strikes": 0, "commit": "2a6c0a51dfefdac92ee52559c401b1e5b054fd52"},
     "P02": {"status": "TODO", "strikes": 0, "commit": null},
     "P03": {"status": "TODO", "strikes": 0, "commit": null},
     "P04": {"status": "TODO", "strikes": 0, "commit": null},
