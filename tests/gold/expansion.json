@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "dataset_id": "arcana-router-s04-expansion-v1",
+  "based_on": "arcana-router-p09-frozen-v1",
+  "purpose": "围绕 P09 的短词删除型漏判补充拒绝边界样本，不将其升级为自动命令。",
+  "examples": [
+    {"id": "calendar.short.delete.01", "family": "short_token_guard", "text": "/姬程", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "calendar.short.delete.02", "family": "short_token_guard", "text": "/妮程", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "calendar.short.delete.03", "family": "short_token_guard", "text": "/姬日", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "calendar.short.delete.04", "family": "short_token_guard", "text": "/妮日", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "help.short.delete.01", "family": "short_token_guard", "text": "/姬助", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "help.short.delete.02", "family": "short_token_guard", "text": "/妮助", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "help.short.delete.03", "family": "short_token_guard", "text": "/姬帮", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"},
+    {"id": "help.short.delete.04", "family": "short_token_guard", "text": "/妮帮", "expected": "PASS", "reason_code": "NO_MATCH_SHORT_TOKEN"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "dataset_id": "arcana-router-s04-expansion-dev-v1",
+  "based_on": "arcana-router-p09-frozen-v1",
+  "examples": [
+    {"id": "calendar.lexical.log.query", "family": "lexical_confusion", "text": "/妮姬日志查询", "expected": "PASS", "reason_code": "NO_MATCH"},
+    {"id": "calendar.lexical.log.stats", "family": "lexical_confusion", "text": "/妮姬日志统计", "expected": "PASS", "reason_code": "NO_MATCH"}
+  ]
+}
