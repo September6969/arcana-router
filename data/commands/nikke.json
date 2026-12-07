@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "route": "C",
+  "formal_prefixes": ["/妮姬"],
+  "capabilities": [
+    {
+      "intent_id": "nikke.calendar",
+      "owner_plugin": "NIKKE",
+      "canonical_command": "/妮姬 日程 [7|14|30] [页码]",
+      "typo_aliases": ["/尼基日程"],
+      "dry_run_suggestion": "/妮姬 日程",
+      "execution_enabled": false
+    },
+    {
+      "intent_id": "nikke.help",
+      "owner_plugin": "NIKKE",
+      "canonical_command": "/妮姬 帮助",
+      "typo_aliases": ["/尼基帮助"],
+      "dry_run_suggestion": "/妮姬 帮助",
+      "execution_enabled": false
+    }
+  ]
+}
