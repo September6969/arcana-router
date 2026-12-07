@@ -1,5 +1,6 @@
 # 临时参考源码与测试缓存
 _tmp_refs/
+/data/
 __pycache__/
 *.py[cod]
 .pytest_cache/

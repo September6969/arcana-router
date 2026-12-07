@@ -1,0 +1,2342 @@
+{
+  "decision": {
+    "nikke.calendar": "C",
+    "nikke.help": "C"
+  },
+  "public_api": {
+    "astrbot_version": "4.28.0",
+    "package_path": "C:\\Users\\September\\AppData\\Roaming\\Python\\Python314\\site-packages\\astrbot",
+    "api_exports": "__all__ = [\"Context\", \"Star\", \"StarTools\", \"register\"]",
+    "context_methods": [
+      "register_commands"
+    ],
+    "has_cross_plugin_lookup": false,
+    "has_command_registration": true,
+    "has_command_unregistration": false,
+    "registration_deprecated": true,
+    "route_a_supported": false
+  },
+  "source": {
+    "nikke_repo": "E:\\Nikke_Plugin",
+    "nikke_sha": "55e6eba9563fe15bd1392ce47e8288b73f7b0a6a",
+    "calendar_repo": "E:\\Calender_Plugin",
+    "calendar_sha": "bbdece91019ac67404cad5d600faeaf9be67a8cb"
+  },
+  "probe_commands": [
+    {
+      "command": "C:\\Users\\September\\AppData\\Local\\Programs\\Python\\Python314\\python.exe -X utf8 -m tests.route_probe.host_runner --mode baseline",
+      "exit_code": 0
+    },
+    {
+      "command": "C:\\Users\\September\\AppData\\Local\\Programs\\Python\\Python314\\python.exe -X utf8 -m tests.route_probe.host_runner --mode b-poc",
+      "exit_code": 0
+    },
+    {
+      "command": "git apply --check --unidiff-zero docs\\evidence\\phase0\\nikke-b-poc.patch",
+      "exit_code": 0
+    }
+  ],
+  "b_poc_patch": {
+    "path": "docs\\evidence\\phase0\\nikke-b-poc.patch",
+    "sha256": "9c2706c7891d0c0bbf2f05b408c1489090b22f850b79407aa0d54a404e31f08e"
+  },
+  "baseline": {
+    "mode": "baseline",
+    "astrbot_version": "4.28.0",
+    "nikke_sha": "55e6eba9563fe15bd1392ce47e8288b73f7b0a6a",
+    "selected_route": "C",
+    "reason": "A 缺少公开跨插件发现/注册/卸载契约；原 NIKKE 精确命令入口不匹配错拼。B 单次入口虽可打通，但固定宿主未提供可依赖的平台重投窗口证据，基线同消息 ID 并发造成两次查询和两次回复，未达到自动执行门槛。",
+    "plugin_load_order": "未测：探针将固定 NIKKE handler 装入隔离 registry；未启动 AstrBot 插件管理器或同时加载 Calender 插件",
+    "b_poc_diff": "",
+    "scenarios": {
+      "formal_calendar": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 1,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "formal_help": {
+        "input": {
+          "text": "/妮姬 帮助",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": [
+            {
+              "command": "帮助",
+              "arg1": "",
+              "arg2": "",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "NIKKE 综合助手 0.2.0\n\n/妮姬 日程　查看近期活动\n/妮姬 攻略　浏览攻略分类\n/妮姬 我的　查看个人进度\n\n分类帮助 /妮姬 帮助 <账号｜查询｜日常>\n新手教程 /妮姬 帮助 详解 入门"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "typo_calendar": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "typo_help": {
+        "input": {
+          "text": "/尼基帮助",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "directed_group_typo": {
+        "input": {
+          "text": "尼基日程 14 2",
+          "scene": "group",
+          "mention": true,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "ordinary_group": {
+        "input": {
+          "text": "尼基日程 14 2",
+          "scene": "group",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": false,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        }
+      },
+      "deer_event": {
+        "input": {
+          "text": "🦌",
+          "scene": "group",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": false,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        }
+      },
+      "plugin_disabled": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "correction_disabled": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "llm_positive_control": {
+        "input": {
+          "text": "/未注册命令",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "formal_concurrent_duplicate": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "same-formal-id",
+          "repeat": 2,
+          "concurrent": true,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 2,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            },
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            },
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          },
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 2,
+          "queries": 2,
+          "send_attempts": 2,
+          "llm": 0
+        }
+      },
+      "typo_concurrent_duplicate": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "same-typo-id",
+          "repeat": 2,
+          "concurrent": true,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 2,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          },
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 2
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 2
+        }
+      },
+      "typo_unknown_send": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "unknown-send-id",
+          "repeat": 2,
+          "concurrent": false,
+          "send_unknown": true
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 2,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          },
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 2
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 2
+        }
+      }
+    },
+    "boundary": {
+      "dispatcher": "AstrBot 4.28.0 的真实 PipelineScheduler、WakingCheckStage、ProcessStage、StarRequestSubStage、RespondStage",
+      "target_entry": "固定提交导出的 NikkePlugin.nikke 与 NikkeCommandRuntime.nikke；日程使用真实 CalendarCommandHandler",
+      "replaced": [
+        "本地消息平台事件与发送端",
+        "LLM Agent 子阶段",
+        "日程只读快照数据",
+        "日程图片渲染器",
+        "会话临时存储",
+        "不在本卡验证的语音应用下游"
+      ],
+      "not_run": [
+        "完整 AstrBot 进程/插件管理器启动",
+        "真实 NapCat/QQ 事件",
+        "真实发送结果与平台重投窗口",
+        "生产网络与业务数据"
+      ]
+    }
+  },
+  "b_poc": {
+    "mode": "b-poc",
+    "astrbot_version": "4.28.0",
+    "nikke_sha": "55e6eba9563fe15bd1392ce47e8288b73f7b0a6a",
+    "selected_route": "C",
+    "reason": "B PoC 的精确错拼别名能复用目标解析与业务入口，但同一消息 ID 并发仍触发两次业务和两次回复；模拟发送结果不明后的重复投递再次触发两次业务/发送。缺少可靠重投窗口证据，B 不满足门禁，关闭自动接管。",
+    "plugin_load_order": "未测：探针将固定 NIKKE handler 装入隔离 registry；未启动 AstrBot 插件管理器或同时加载 Calender 插件",
+    "scenarios": {
+      "formal_calendar": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 1,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "formal_help": {
+        "input": {
+          "text": "/妮姬 帮助",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": [
+            {
+              "command": "帮助",
+              "arg1": "",
+              "arg2": "",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "NIKKE 综合助手 0.2.0\n\n/妮姬 日程　查看近期活动\n/妮姬 攻略　浏览攻略分类\n/妮姬 我的　查看个人进度\n\n分类帮助 /妮姬 帮助 <账号｜查询｜日常>\n新手教程 /妮姬 帮助 详解 入门"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "typo_calendar": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 1,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "typo_help": {
+        "input": {
+          "text": "/尼基帮助",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": [
+            {
+              "command": "帮助",
+              "arg1": "",
+              "arg2": "",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "NIKKE 综合助手 0.2.0\n\n/妮姬 日程　查看近期活动\n/妮姬 攻略　浏览攻略分类\n/妮姬 我的　查看个人进度\n\n分类帮助 /妮姬 帮助 <账号｜查询｜日常>\n新手教程 /妮姬 帮助 详解 入门"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 0,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "directed_group_typo": {
+        "input": {
+          "text": "尼基日程 14 2",
+          "scene": "group",
+          "mention": true,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 1,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": false,
+              "conversation": "local-platform:GroupMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:GroupMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        }
+      },
+      "ordinary_group": {
+        "input": {
+          "text": "尼基日程 14 2",
+          "scene": "group",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": false,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        }
+      },
+      "deer_event": {
+        "input": {
+          "text": "🦌",
+          "scene": "group",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": false,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 0
+        }
+      },
+      "plugin_disabled": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "correction_disabled": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "llm_positive_control": {
+        "input": {
+          "text": "/未注册命令",
+          "scene": "private",
+          "mention": false,
+          "message_id": "probe-message",
+          "repeat": 1,
+          "concurrent": false,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 0,
+          "refreshes": 0,
+          "llm": 1,
+          "calendar_contexts": [],
+          "runtime": []
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 0,
+            "has_send_operation": false,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "on_nikke_poke"
+            ],
+            "stopped": false
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        },
+        "actual_gate": {
+          "runtime_calls": 0,
+          "queries": 0,
+          "send_attempts": 0,
+          "llm": 1
+        }
+      },
+      "formal_concurrent_duplicate": {
+        "input": {
+          "text": "/妮姬 日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "same-formal-id",
+          "repeat": 2,
+          "concurrent": true,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 2,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            },
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            },
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          },
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 2,
+          "queries": 2,
+          "send_attempts": 2,
+          "llm": 0
+        }
+      },
+      "typo_concurrent_duplicate": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "same-typo-id",
+          "repeat": 2,
+          "concurrent": true,
+          "send_unknown": false
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 2,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            },
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            },
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          },
+          {
+            "sent": [
+              "schedule:14"
+            ],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 2,
+          "queries": 2,
+          "send_attempts": 2,
+          "llm": 0
+        }
+      },
+      "typo_unknown_send": {
+        "input": {
+          "text": "/尼基日程 14 2",
+          "scene": "private",
+          "mention": false,
+          "message_id": "unknown-send-id",
+          "repeat": 2,
+          "concurrent": false,
+          "send_unknown": true
+        },
+        "dispatch_setup": {
+          "wake_prefix": [
+            "/"
+          ],
+          "friend_message_needs_wake_prefix": false,
+          "plugin_set": [
+            "astrbot_plugin_nikke"
+          ],
+          "provider_enabled": true,
+          "plugin_manager_injected": false,
+          "registry_scope": "只保留固定 NIKKE 源码的 handler；未启动完整插件管理器或打卡月历插件",
+          "registered_handlers": [
+            {
+              "name": "nikke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "CommandFilter"
+              ]
+            },
+            {
+              "name": "on_nikke_poke",
+              "event_type": "AdapterMessageEvent",
+              "priority": 0,
+              "filters": [
+                "EventMessageTypeFilter"
+              ]
+            }
+          ]
+        },
+        "counters": {
+          "queries": 2,
+          "refreshes": 0,
+          "llm": 0,
+          "calendar_contexts": [
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            },
+            {
+              "platform": "aiocqhttp",
+              "actor": "local-user",
+              "private": true,
+              "conversation": "local-platform:FriendMessage:local-session",
+              "parameters": {
+                "horizon": "14",
+                "page": "2"
+              }
+            }
+          ],
+          "runtime": [
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            },
+            {
+              "command": "日程",
+              "arg1": "14",
+              "arg2": "2",
+              "actor": "local-user",
+              "conversation": "local-platform:FriendMessage:local-session"
+            }
+          ]
+        },
+        "events": [
+          {
+            "sent": [],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          },
+          {
+            "sent": [],
+            "send_attempts": 1,
+            "has_send_operation": true,
+            "is_at_or_wake_command": true,
+            "call_llm": false,
+            "active_handlers": [
+              "nikke",
+              "on_nikke_poke"
+            ],
+            "stopped": true
+          }
+        ],
+        "expected_gate": {
+          "runtime_calls": 1,
+          "queries": 1,
+          "send_attempts": 1,
+          "llm": 0
+        },
+        "actual_gate": {
+          "runtime_calls": 2,
+          "queries": 2,
+          "send_attempts": 2,
+          "llm": 0
+        }
+      }
+    },
+    "boundary": {
+      "dispatcher": "AstrBot 4.28.0 的真实 PipelineScheduler、WakingCheckStage、ProcessStage、StarRequestSubStage、RespondStage",
+      "target_entry": "固定提交导出的 NikkePlugin.nikke 与 NikkeCommandRuntime.nikke；日程使用真实 CalendarCommandHandler",
+      "replaced": [
+        "本地消息平台事件与发送端",
+        "LLM Agent 子阶段",
+        "日程只读快照数据",
+        "日程图片渲染器",
+        "会话临时存储",
+        "不在本卡验证的语音应用下游"
+      ],
+      "not_run": [
+        "完整 AstrBot 进程/插件管理器启动",
+        "真实 NapCat/QQ 事件",
+        "真实发送结果与平台重投窗口",
+        "生产网络与业务数据"
+      ]
+    }
+  }
+}

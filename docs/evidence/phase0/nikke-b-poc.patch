@@ -1,0 +1,25 @@
+--- a/main.py
++++ b/main.py
+@@ -210 +210,4 @@
+-    @filter.command("妮姬", alias={"nikke", "#妮姬", "#nikke"})
++    @filter.command(
++        "妮姬",
++        alias={"nikke", "#妮姬", "#nikke", "尼基日程", "尼基帮助"},
++    )
+@@ -219,0 +223,6 @@
++        typo_commands = {"尼基日程": "日程", "尼基帮助": "帮助"}
++        raw_command = str(getattr(event, "message_str", "") or "").split(maxsplit=1)
++        if raw_command and raw_command[0] in typo_commands:
++            if not bool(self.config.get("enable_arcana_typo_correction", False)):
++                return
++            command, arg1, arg2 = typo_commands[raw_command[0]], command, arg1
+@@ -223,0 +233 @@
++            event.stop_event()
+--- a/_conf_schema.json
++++ b/_conf_schema.json
+@@ -1,0 +2,5 @@
++  "enable_arcana_typo_correction": {
++    "description": "允许准确纠正 Arcana 指定的日程和帮助命令错拼",
++    "type": "bool",
++    "default": false
++  },
