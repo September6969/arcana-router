@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "frozen_file": "frozen.json",
+  "frozen_sha256": "da3ba4d3d8bc205824312c5fb9c068c216b5aa246132cad82f6a6292a6bedae1",
+  "dev_file": "dev.json",
+  "dev_sha256": "b59d25b99b36052ec324d6463a9ab2a379ff20c3e5d83042b90a73df0a9e57cc",
+  "hash_method": "SHA-256 over raw UTF-8 file bytes"
+}

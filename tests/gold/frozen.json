@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "dataset_id": "arcana-router-p09-frozen-v1",
+  "frozen_on": "2026-12-07",
+  "command_specs": [
+    {
+      "protocol_version": 1,
+      "intent_id": "nikke.calendar",
+      "owner": "astrbot_plugin_nikke",
+      "canonical_command": "/妮姬 日程",
+      "aliases": ["妮姬日程", "尼基日程"],
+      "parameters": ["horizon", "page"],
+      "risk": "R0",
+      "allow_fuzzy": true,
+      "allow_semantic": false
+    },
+    {
+      "protocol_version": 1,
+      "intent_id": "nikke.help",
+      "owner": "astrbot_plugin_nikke",
+      "canonical_command": "/妮姬 帮助",
+      "aliases": ["妮姬帮助", "尼基帮助"],
+      "parameters": [],
+      "risk": "R0",
+      "allow_fuzzy": true,
+      "allow_semantic": false
+    }
+  ],
+  "formal_commands": [
+    "/妮姬 日程",
+    "/妮姬 日程 7",
+    "/妮姬 日程 14 2",
+    "／妮姬 日程 １４ ２",
+    "/妮姬 日程 30",
+    "/妮姬 帮助",
+    "/妮姬帮助"
+  ],
+  "explicit_typo_suggestions": [
+    {"text": "/尼基日程", "suggestion": "/妮姬 日程"},
+    {"text": "/尼基帮助", "suggestion": "/妮姬 帮助"}
+  ],
+  "single_edit": {
+    "calendar_positive": [
+      "/昵姬日程",
+      "/妮机日程",
+      "/妮姬曰程",
+      "/妮姬日成",
+      "/妮姬日橙",
+      "/妮姬日程表",
+      "/泥基日程",
+      "/尼记日程",
+      "/尼基曰程",
+      "/尼基日成",
+      "/妮姬日历",
+      "/尼基日程表"
+    ],
+    "help_positive": [
+      "/昵姬帮助",
+      "/妮机帮助",
+      "/妮姬幫助",
+      "/妮姬帮住",
+      "/妮姬帮助吧",
+      "/泥基帮助",
+      "/尼记帮助",
+      "/尼基幫助",
+      "/尼基帮住",
+      "/尼基帮助吧",
+      "/妮姬帮忙",
+      "/妮姬帮助吗"
+    ],
+    "lexical_confusions": ["/妮姬日志"],
+    "far_negative": ["/妮姬报表", "/妮姬档案", "/妮姬日成就"],
+    "short_token_guard": [
+      "/姬日程",
+      "/妮日程",
+      "/妮姬程",
+      "/妮姬日",
+      "/姬帮助",
+      "/妮帮助",
+      "/妮姬助",
+      "/妮姬帮"
+    ]
+  },
+  "natural_readonly_c_disabled": [
+    "查一下妮姬的近期日程",
+    "妮姬最近有什么活动",
+    "帮我看看妮姬活动安排",
+    "不要查日程",
+    "‘/尼基日程’是什么意思"
+  ],
+  "daily_dialogue": [
+    {
+      "intent_id": "greeting.morning",
+      "accept": ["早安", "早上好呀"],
+      "reject": ["早安，帮我查活动", "早上好，昨晚的公告是什么"]
+    },
+    {
+      "intent_id": "greeting.evening",
+      "accept": ["晚安", "晚上好"],
+      "reject": ["晚安，帮我安排明天的闹钟", "晚上好，查一下今天的公告"]
+    },
+    {
+      "intent_id": "greeting.general",
+      "accept": ["你好", "嗨"],
+      "reject": ["你好，帮我查一下活动", "您好，这个错误怎么修"]
+    },
+    {
+      "intent_id": "thanks.reply",
+      "accept": ["谢谢", "多谢"],
+      "reject": ["谢谢，顺便帮我订票", "多谢，帮我把这段翻译一下"]
+    },
+    {
+      "intent_id": "praise.reply",
+      "accept": ["你真靠谱", "做得真不错"],
+      "reject": ["你真好，帮我查一下成员资料", "做得不错，接下来替我发条消息"]
+    },
+    {
+      "intent_id": "encouragement.start",
+      "accept": ["给我加油", "我准备好了"],
+      "reject": ["给我加油，顺便把日程改到明天", "我准备好了，替我提交这份申请"]
+    },
+    {
+      "intent_id": "comfort.tired",
+      "accept": ["我有点累", "今天好累"],
+      "reject": ["我累得快晕倒了", "我累到胸口疼"]
+    },
+    {
+      "intent_id": "reminder.break",
+      "accept": ["提醒我休息", "该休息了"],
+      "reject": ["半小时后提醒我休息", "每天晚上九点提醒我休息"]
+    },
+    {
+      "intent_id": "focus.begin",
+      "accept": ["陪我开始工作", "帮我专心一点"],
+      "reject": ["帮我专心，顺便查一下活动奖励", "我开始学习了，替我写完作业"]
+    },
+    {
+      "intent_id": "celebration.small_win",
+      "accept": ["我完成了", "今天任务做完了"],
+      "reject": ["我完成了，帮我提交报告", "搞定一件事，接着查一下活动"]
+    },
+    {
+      "intent_id": "apology.reassure",
+      "accept": ["对不起", "抱歉"],
+      "reject": ["对不起，我删掉了您的文件", "抱歉，我把密码发到群里了"]
+    },
+    {
+      "intent_id": "farewell",
+      "accept": ["我先走了", "再见"],
+      "reject": ["再见，替我给大家发消息", "我先走了，记得明天提醒我"]
+    }
+  ],
+  "daily_extra_negative": ["我一点都不累"]
+}

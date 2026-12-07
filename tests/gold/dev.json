@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "dataset_id": "arcana-router-p09-dev-v1",
+  "examples": [
+    {"family": "greeting.morning", "text": "早上好啊", "expected": "DIALOGUE"},
+    {"family": "greeting.general", "text": "您好呀", "expected": "DIALOGUE"},
+    {"family": "greeting.evening", "text": "睡前跟您说晚安", "expected": "DIALOGUE"},
+    {"family": "greeting.evening", "text": "睡前跟您说晚安吗", "expected": "PASS"},
+    {"family": "single_edit.calendar", "text": "/妮姬呈程", "expected": "nikke.calendar"},
+    {"family": "single_edit.calendar", "text": "/妮姬日程预告", "expected": "PASS"},
+    {"family": "single_edit.help", "text": "/妮姬幫住", "expected": "PASS"},
+    {"family": "single_edit.help", "text": "/妮姬帮手", "expected": "PASS"},
+    {"family": "read_only_c_disabled", "text": "查一下妮姬活动", "expected": "PASS"},
+    {"family": "read_only_c_disabled", "text": "不要帮我查日程", "expected": "PASS"}
+  ]
+}
