@@ -10,7 +10,7 @@
     "P02": {"status": "DONE", "strikes": 0, "commit": "0b1368ce040aeccc7fdbddcb7ab0e2c6dc28b1dc"},
     "P03": {"status": "DONE", "strikes": 0, "commit": "ac5fe902f18deed84340ebe9f413d10800e9cb5e"},
     "P04": {"status": "DONE", "strikes": 0, "commit": "54fa227f1b251a2cf5465fc6333e72ba78b03400"},
-    "P05": {"status": "TODO", "strikes": 0, "commit": null},
+    "P05": {"status": "DONE", "strikes": 0, "commit": "55414cf327b369e5d5a83c3d6663862065567657"},
     "P06": {"status": "TODO", "strikes": 0, "commit": null},
     "P07": {"status": "TODO", "strikes": 0, "commit": null},
     "P08": {"status": "TODO", "strikes": 0, "commit": null},
