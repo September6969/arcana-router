@@ -1,0 +1,61 @@
+{
+  "pid": 6,
+  "python": "3.12.14",
+  "warm_samples": 1000,
+  "quality": {
+    "tp": 12,
+    "fp": 0,
+    "fn": 12,
+    "precision": 1.0,
+    "recall": 0.5,
+    "coverage": 0.24,
+    "positive_denominator": 24,
+    "negative_denominator": 26,
+    "wrong_intent": [],
+    "false_accepts": [],
+    "unaccepted_positive": [
+      "这么早就来跟您问好了",
+      "晨光初起问声好",
+      "很开心又见到你了",
+      "向你打个招呼呀",
+      "多亏有你真心感谢",
+      "你的表现真的很惊艳",
+      "你这次做得出乎意料的棒",
+      "我打算全力开始了",
+      "这次我会认真努力的",
+      "我现在累得快散架了",
+      "把注意力收回来开始工作",
+      "到这里先跟你告个别"
+    ]
+  },
+  "cold_ms": 820.8595430478454,
+  "warm_p95_ms": 4.222536,
+  "process_before": {
+    "rss_bytes": 28430336,
+    "private_bytes": 24895488,
+    "uss_bytes": 24895488
+  },
+  "process_after": {
+    "rss_bytes": 119349248,
+    "private_bytes": 115728384,
+    "uss_bytes": 115728384
+  },
+  "cgroup": {
+    "available": true,
+    "source": "cgroup_v2",
+    "memory_controller_available": true,
+    "cpu_controller_available": true,
+    "memory_limit_bytes": 2147483648,
+    "memory_current_bytes": 146780160,
+    "memory_peak_bytes": 152039424,
+    "cpu_limit_cores": 2.0,
+    "target_2h2g_verified": true,
+    "reason": null
+  },
+  "physical": {
+    "total_bytes": 1685917696,
+    "available_bytes": 774295552
+  },
+  "effective_available_before_mib": 788.40625,
+  "effective_available_after_mib": 738.42578125
+}

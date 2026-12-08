@@ -1,0 +1,71 @@
+{
+  "baseline": {
+    "mode": "baseline",
+    "samples": 1000,
+    "replies": 0,
+    "pipeline_p95_ms": 0.054438,
+    "arcana_handler_p95_ms": null,
+    "process": {
+      "rss_bytes": 228397056,
+      "private_bytes": 222711808,
+      "uss_bytes": 222711808
+    },
+    "cgroup": {
+      "available": true,
+      "source": "cgroup_v2",
+      "memory_controller_available": true,
+      "cpu_controller_available": true,
+      "memory_limit_bytes": 2147483648,
+      "memory_current_bytes": 305115136,
+      "memory_peak_bytes": 314978304,
+      "cpu_limit_cores": 2.0,
+      "target_2h2g_verified": true,
+      "reason": null
+    },
+    "physical": {
+      "total_bytes": 1685917696,
+      "available_bytes": 670461952
+    }
+  },
+  "lite": {
+    "mode": "lite",
+    "samples": 1000,
+    "replies": 250,
+    "pipeline_p95_ms": 0.411084,
+    "arcana_handler_p95_ms": 0.348508,
+    "process": {
+      "rss_bytes": 227901440,
+      "private_bytes": 222191616,
+      "uss_bytes": 222191616
+    },
+    "cgroup": {
+      "available": true,
+      "source": "cgroup_v2",
+      "memory_controller_available": true,
+      "cpu_controller_available": true,
+      "memory_limit_bytes": 2147483648,
+      "memory_current_bytes": 266227712,
+      "memory_peak_bytes": 277327872,
+      "cpu_limit_cores": 2.0,
+      "target_2h2g_verified": true,
+      "reason": null
+    },
+    "physical": {
+      "total_bytes": 1685917696,
+      "available_bytes": 659423232
+    }
+  },
+  "semantic": {
+    "calendar_queries": 2,
+    "calendar_db_unchanged": true,
+    "readonly_delete_rejected": true,
+    "schedule_query_count_under_duplicate": 1,
+    "send_attempts_under_duplicate": 1,
+    "positive_schedule_replies": 1,
+    "formal_nikke_help_and_calendar_help": true,
+    "group_calendar_query_blocked": true,
+    "unloaded_provider_blocked": true,
+    "test_transport": "local_spy",
+    "semantic_positive_and_guard": true
+  }
+}
