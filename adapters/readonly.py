@@ -1,4 +1,4 @@
-"""跨插件只读服务和定向 QQ 灰度入口。"""
+"""跨插件只读服务与定向 NIKKE 只读路由。"""
 
 from __future__ import annotations
 
@@ -11,28 +11,68 @@ from ..core.idempotency import IdempotencyKey, IdempotencyStore
 
 
 _NIKKE = "astrbot_plugin_nikke"
-_CALENDAR = "astrbot_plugin_checkin_calendar"
-_SCHEDULE = re.compile(r"[／/]尼基[ \t]*日程(?:[ \t]+(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
-_CHECKIN = re.compile(
-    r"(?:请)?(?:查|查询|查看)(?:一下)?(?:我的|本人)?打卡"
-    r"(?:(状态)|月历(?:[ \t]+((?!0000|9999)[0-9]{4}-(?:0[1-9]|1[0-2])))?)"
-)
+_PREFIX = r"[／/]尼基[ \t]*"
+_SCHEDULE = re.compile(_PREFIX + r"日程(?:[ \t]+(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
+_POOL = re.compile(_PREFIX + r"卡池(?:[ \t]+(卡池|活动|皮肤|突袭))?")
+_GUIDE = re.compile(_PREFIX + r"攻略(?:[ \t]+([^\s]+)(?:[ \t]+([0-9]{1,6}))?)?")
+_SOLO_RAID = re.compile(_PREFIX + r"单人突袭(?:[ \t]+(赛季|我的))?")
+_WISHLIST = re.compile(_PREFIX + r"愿望单(?:[ \t]+(收集|均衡|养成))?")
+_ROSTER = re.compile(_PREFIX + r"(?:查询[ \t]+)?练度(?:[ \t]+(.+))?")
+_SYNCHRO = re.compile(_PREFIX + r"同步器(?:[ \t]+(可升))?")
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
-def match_readonly(text, private):
-    if text in {"/尼基帮助", "／尼基帮助", "/尼基 帮助", "／尼基 帮助"}:
+def match_readonly(text: str, private: bool = True):
+    """匹配明确的白名单 NIKKE 只读容错指令。"""
+    del private
+    cleaned = text.strip()
+    if cleaned in {"/尼基帮助", "／尼基帮助", "/尼基 帮助", "／尼基 帮助"}:
         return _NIKKE, "nikke.help", ()
-    match = _SCHEDULE.fullmatch(text)
+    match = _SCHEDULE.fullmatch(cleaned)
     if match and (match[2] is None or int(match[2]) > 0):
         return _NIKKE, "nikke.calendar", tuple(value for value in match.groups() if value is not None)
-    if private:
-        match = _CHECKIN.fullmatch(text.rstrip("。？?"))
-        if match:
-            if match[1]:
-                return _CALENDAR, "checkin.query", ("status",)
-            args = ("month", match[2]) if match[2] else ("month",)
-            return _CALENDAR, "checkin.query", args
+    match = _POOL.fullmatch(cleaned)
+    if match:
+        return _NIKKE, "nikke.pool", (match[1],) if match[1] else ()
+    if cleaned in {"/尼基公告", "／尼基公告", "/尼基 公告", "／尼基 公告"}:
+        return _NIKKE, "nikke.announcement", ()
+    match = _GUIDE.fullmatch(cleaned)
+    if match and (match[2] is None or int(match[2]) > 0):
+        args = tuple(value for value in match.groups() if value is not None)
+        return _NIKKE, "nikke.guide", args
+    if cleaned in {"/尼基突袭", "／尼基突袭", "/尼基 突袭", "／尼基 突袭", "/尼基联盟突袭", "／尼基联盟突袭", "/尼基 联盟突袭", "／尼基 联盟突袭"}:
+        return _NIKKE, "nikke.raid", ()
+    match = _SOLO_RAID.fullmatch(cleaned)
+    if match:
+        return _NIKKE, "nikke.solo_raid", (match[1],) if match[1] else ("赛季",)
+    if cleaned in {"/尼基兑换码", "／尼基兑换码", "/尼基 兑换码", "／尼基 兑换码", "/尼基可用兑换码", "／尼基可用兑换码", "/尼基 兑换 可用", "／尼基 兑换 可用"}:
+        return _NIKKE, "nikke.cdk_available", ()
+    match = _WISHLIST.fullmatch(cleaned)
+    if match:
+        return _NIKKE, "nikke.wishlist", (match[1],) if match[1] else ()
+    if cleaned in {"/尼基本命榜", "／尼基本命榜", "/尼基 本命榜", "／尼基 本命榜"}:
+        return _NIKKE, "nikke.favorite_board", ()
+    if cleaned in {"/尼基新闻", "／尼基新闻", "/尼基 新闻", "／尼基 新闻"}:
+        return _NIKKE, "nikke.portal", ("news",)
+    if cleaned in {"/尼基大厅", "／尼基大厅", "/尼基 大厅", "／尼基 大厅"}:
+        return _NIKKE, "nikke.portal", ("hall",)
+    if cleaned in {"/尼基工作台", "／尼基工作台", "/尼基 工作台", "／尼基 工作台"}:
+        return _NIKKE, "nikke.portal", ("workspace",)
+    match = _ROSTER.fullmatch(cleaned)
+    if match:
+        name = match[1].strip() if match[1] else ""
+        return _NIKKE, "nikke.roster", (name,) if name else ()
+    match = _SYNCHRO.fullmatch(cleaned)
+    if match:
+        return _NIKKE, "nikke.synchro", (match[1],) if match[1] else ()
+    if cleaned in {"/尼基我的", "／尼基我的", "/尼基 我的", "／尼基 我的"}:
+        return _NIKKE, "nikke.me", ("me",)
+    if cleaned in {"/尼基账号", "／尼基账号", "/尼基 账号", "／尼基 账号"}:
+        return _NIKKE, "nikke.me", ("account",)
+    if cleaned in {"/尼基签到状态", "／尼基签到状态", "/尼基 签到状态", "／尼基 签到状态", "/尼基 签到 状态", "／尼基 签到 状态"}:
+        return _NIKKE, "nikke.checkin_status", ()
+    if cleaned in {"/尼基养成历史", "／尼基养成历史", "/尼基 养成历史", "／尼基 养成历史"}:
+        return _NIKKE, "nikke.growth", ()
     return None
 
 
@@ -50,6 +90,16 @@ class ReadonlyRouter:
             ttl_s=max(300, retry_window_s),
             retry_window_s=retry_window_s or None,
         )
+
+    def scope_allows(self, context) -> bool:
+        if not self._scope:
+            return False
+        if self._scope == ("*",):
+            return True
+        platform, bot, user, group = self._scope
+        if (context.platform, context.bot, context.user_id) != (platform, bot, user):
+            return False
+        return context.scene == "private" or context.conversation == group
 
     def _service(self, name, capability):
         providers = [
@@ -69,6 +119,21 @@ class ReadonlyRouter:
         ):
             return service[2]
         return None
+
+    def available_capabilities(self) -> frozenset[str]:
+        providers = [
+            metadata for metadata in self._host.get_all_stars()
+            if metadata.name == _NIKKE and metadata.activated
+        ]
+        if len(providers) != 1:
+            return frozenset()
+        getter = getattr(providers[0].star_cls, "get_arcana_readonly_v1", None)
+        if not callable(getter):
+            return frozenset()
+        service = getter()
+        if type(service) is tuple and len(service) == 3 and service[0] == 1 and type(service[1]) is frozenset:
+            return service[1]
+        return frozenset()
 
     @staticmethod
     def _onebot_message(event, context):
@@ -103,27 +168,31 @@ class ReadonlyRouter:
         self._pending += 1
         self._idle.clear()
         try:
-            return await self._dispatch(event, context)
+            return await self._dispatch(event, context, preset=None)
         finally:
             self._pending -= 1
             if self._pending == 0:
                 self._idle.set()
 
-    async def close(self):
-        self._closing = True
-        await self._idle.wait()
-
-    async def _dispatch(self, event, context):
-        platform, bot, user, group = self._scope
-        if (context.platform, context.bot, context.user_id) != (platform, bot, user):
+    async def dispatch_match(self, event, context, match):
+        if self._closing or not self._scope or not context.targeted or not self._store.automation_ready:
             return False
-        private = context.scene == "private"
-        if not private and context.conversation != group:
+        self._pending += 1
+        self._idle.clear()
+        try:
+            return await self._dispatch(event, context, preset=match)
+        finally:
+            self._pending -= 1
+            if self._pending == 0:
+                self._idle.set()
+
+    async def _dispatch(self, event, context, *, preset):
+        if not self.scope_allows(context):
             return False
         raw, text = self._onebot_message(event, context)
         if raw is None:
             return False
-        match = match_readonly(text, private)
+        match = preset if preset is not None else match_readonly(text, context.scene == "private")
         if match is None:
             return False
         name, capability, args = match
@@ -139,7 +208,7 @@ class ReadonlyRouter:
             and timestamp >= self._accept_after
             and 0 <= int(time.time()) - timestamp <= self._store.retry_window_s
         )
-        key = IdempotencyKey.from_values(platform, bot, context.conversation, context.message_id)
+        key = IdempotencyKey.from_values(context.platform, context.bot, context.conversation, context.message_id)
         reservation = await self._store.reserve(key, fresh_event_proven=fresh)
         self._diagnostics.record("idempotency", reservation.reason_code)
         if not reservation.reserved and reservation.status not in _DUPLICATE:
@@ -152,9 +221,16 @@ class ReadonlyRouter:
         try:
             reply = await call(event, capability, args)
             if isinstance(reply, str) and reply:
-                # 直接等待平台发送结果，未知时保留占位且禁止补发。
                 async with asyncio.timeout(15):
                     await event.send(event.plain_result(reply))
+                outcome = "OK"
+                self._diagnostics.record("dispatch", "EXECUTED")
+            elif isinstance(reply, Mapping) and (reply.get("images") or reply.get("text")):
+                async with asyncio.timeout(15):
+                    for image in reply.get("images") or ():
+                        await event.send(event.image_result(image))
+                    if reply.get("text"):
+                        await event.send(event.plain_result(reply["text"]))
                 outcome = "OK"
                 self._diagnostics.record("dispatch", "EXECUTED")
             elif reply is None:
@@ -165,3 +241,7 @@ class ReadonlyRouter:
         finally:
             await self._store.finish(reservation, outcome)
         return True
+
+    async def close(self):
+        self._closing = True
+        await self._idle.wait()

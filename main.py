@@ -12,6 +12,7 @@ from astrbot.core.star.filter.command import GreedyStr
 
 from .adapters.readonly import ReadonlyRouter, match_readonly
 from .core.diagnostics import AggregateDiagnostics
+from .core.linux_resources import effective_available_mib
 from .dialogue.schema import load_persona
 from .dialogue.selector import DialogueContext, preview_intent, select_dialogue
 from .dialogue.state import DialogueStateStore
@@ -122,15 +123,17 @@ class Main(star.Star):
     def _parse_scope(text: object) -> tuple[str, ...]:
         if not isinstance(text, str):
             raise ValueError("灰度范围须为字符串")
+        if text == "*":
+            return ("*",)
         scope = tuple(text.split("|")) if text else ()
         if scope and (len(scope) != 4 or not all(scope[:3])):
-            raise ValueError("灰度范围须为 平台|机器人|测试者|群")
+            raise ValueError("灰度范围须为 * 或 平台|机器人|测试者|群")
         return scope
 
     async def initialize(self) -> None:
         """加载插件时启用路由。"""
         self._terminated = False
-        if self._semantic is not None and self._enabled and self._dialogue_enabled:
+        if self._semantic is not None and self._enabled:
             self._semantic.warmup()
 
     async def terminate(self) -> None:
@@ -157,14 +160,59 @@ class Main(star.Star):
             return
         if await self._readonly.dispatch(event, context):
             return
-        if not self._dialogue_enabled:
+        dialogue_allowed = self._dialogue_enabled and (
+            not self._dialogue_scope
+            or self._dialogue_scope == ("*",)
+            or (
+                (context.platform, context.bot, context.user_id) == self._dialogue_scope[:3]
+                and (context.scene == "private" or context.conversation == self._dialogue_scope[3])
+            )
+        )
+        if dialogue_allowed:
+            result = await select_dialogue(
+                event.get_message_str(),
+                self._persona,
+                context,
+                self._state,
+                local_timezone=self._timezone,
+                conversation_cooldown_s=self._conversation_cooldown_s,
+            )
+            if self._terminated:
+                return
+            if result.state_status == "DUPLICATE_MESSAGE":
+                event.should_call_llm(True)
+            if result.decision.kind == "DIALOGUE" and result.reply is not None:
+                self._diagnostics.record("route", result.decision.reason_code)
+                event.should_call_llm(True)
+                yield event.plain_result(str(result.reply["text"]))
+                return
+            if self._semantic is None or not context.targeted:
+                self._diagnostics.record("route", result.decision.reason_code)
+                return
+        elif self._semantic is None or not context.targeted:
             return
-        if self._dialogue_scope:
-            platform, bot, user, group = self._dialogue_scope
-            if (context.platform, context.bot, context.user_id) != (platform, bot, user):
+
+        # 仅在规则未命中时编码一次，并在只读指令和日常对话之间共享语义结果。
+        raw_text = event.get_message_str().strip()
+        match = await self._semantic.classify_detail(raw_text)
+        if self._terminated or match is None:
+            if dialogue_allowed:
+                self._diagnostics.record("route", "PASS")
+            return
+        if match.intent.startswith("cmd:"):
+            from .semantic.model import resolve_semantic_command
+
+            resolved = resolve_semantic_command(match.intent, raw_text)
+            if resolved is not None and await self._readonly.dispatch_match(event, context, resolved):
                 return
-            if context.scene != "private" and context.conversation != group:
-                return
+            if dialogue_allowed:
+                self._diagnostics.record("route", "PASS")
+            return
+        if not dialogue_allowed:
+            return
+
+        async def _reuse_semantic(_text: str) -> str:
+            return match.intent
 
         result = await select_dialogue(
             event.get_message_str(),
@@ -173,7 +221,7 @@ class Main(star.Star):
             self._state,
             local_timezone=self._timezone,
             conversation_cooldown_s=self._conversation_cooldown_s,
-            semantic=self._semantic.classify if self._semantic is not None else None,
+            semantic=_reuse_semantic,
         )
         self._diagnostics.record("route", result.decision.reason_code)
         if self._terminated:
@@ -231,7 +279,7 @@ class Main(star.Star):
     @filter.permission_type(filter.PermissionType.ADMIN, raise_error=False)
     @filter.command("arcana试判")
     async def preview(self, event: AstrMessageEvent, sample: GreedyStr):
-        """返回规则候选，不调用目标插件、推理模型或会话状态。"""
+        """返回规则候选与小模型干跑结果，不调用目标插件或会话状态。"""
         if not event.is_admin() or not self._diagnostics_enabled:
             return
         text = sample.strip()
@@ -240,4 +288,49 @@ class Main(star.Star):
             label, method = match[1], "READONLY_RULE"
         else:
             label, method = preview_intent(text, self._persona)
-        yield event.plain_result(f"Arcana 试判\n候选：{label}\n判定：{method}")
+        lines = [f"Arcana 试判\n候选：{label}\n判定：{method}"]
+        if self._semantic is not None:
+            semantic_match = await self._semantic.classify_detail(text)
+            if semantic_match is not None:
+                lines.append(
+                    f"语义：{semantic_match.intent}（score={semantic_match.score:.4f}, margin={semantic_match.margin:.4f}）"
+                )
+            else:
+                lines.append(f"语义：无命中（状态：{self._semantic.status}）")
+        yield event.plain_result("\n".join(lines))
+
+    @filter.permission_type(filter.PermissionType.ADMIN, raise_error=False)
+    @filter.command("arcana状态")
+    async def status(self, event: AstrMessageEvent):
+        """仅管理员可查看当前运行模式、语义资源水位与只读能力状态。"""
+        if not event.is_admin() or not self._diagnostics_enabled:
+            return
+        semantic_status = "lite" if self._semantic is None else self._semantic.status
+        avail = effective_available_mib()
+        avail_text = f"{avail:.1f} MiB" if avail is not None else "不可用(非Linux/无cgroup)"
+        capabilities = sorted(self._readonly.available_capabilities())
+        readonly_text = "未开启" if not self._readonly._scope else ("*" if self._readonly._scope == ("*",) else "灰度")
+        dialogue_text = "关闭" if not self._dialogue_enabled else ("*" if not self._dialogue_scope or self._dialogue_scope == ("*",) else "灰度")
+        lines = [
+            "Arcana Router 状态",
+            f"总开关：{self._enabled} | 对话：{dialogue_text} | 只读：{readonly_text}",
+            f"语义状态：{semantic_status} | 可用内存：{avail_text}",
+            f"已连接 NIKKE 只读能力（{len(capabilities)}）：{', '.join(capabilities) if capabilities else '无'}",
+        ]
+        yield event.plain_result("\n".join(lines))
+
+    @filter.permission_type(filter.PermissionType.ADMIN, raise_error=False)
+    @filter.command("arcana帮助")
+    async def help(self, event: AstrMessageEvent):
+        """仅管理员可查看可用容错指令与管理指令说明。"""
+        if not event.is_admin() or not self._diagnostics_enabled:
+            return
+        yield event.plain_result(
+            "Arcana Router 可用指令\n"
+            "NIKKE 只读（支持 /尼基... 容错或自然语言）：\n"
+            "• 日程 / 卡池 / 帮助 / 公告 / 攻略 / 联盟突袭 / 单人突袭\n"
+            "• 可用兑换码 / 愿望单 / 本命榜 / 新闻 / 大厅 / 工作台\n"
+            "• 练度 [角色名] / 同步器 / 我的 / 账号 / 签到状态 / 养成历史\n"
+            "管理指令：\n"
+            "• /arcana诊断 | /arcana试判 <文本> | /arcana状态 | /arcana帮助"
+        )

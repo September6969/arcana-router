@@ -16,7 +16,7 @@ if __package__ == "semantic":
 else:
     from ..core.linux_resources import effective_available_mib
 
-from .model import IntentIndex, eligible_text
+from .model import IntentIndex, SemanticMatch, eligible_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class SemanticRuntime:
         self._index: IntentIndex | None = None
         self._worker: asyncio.Task | None = None
         self._queue: asyncio.Queue[tuple[str, bytes, asyncio.Future]] = asyncio.Queue(maxsize=4)
-        self._cache: OrderedDict[bytes, str | None] = OrderedDict()
+        self._cache: OrderedDict[bytes, SemanticMatch | None] = OrderedDict()
 
     @property
     def status(self) -> str:
@@ -86,7 +86,7 @@ class SemanticRuntime:
         self._queue.put_nowait(("", b"", reply))
         self._worker = asyncio.create_task(self._run())
 
-    async def classify(self, text: str) -> str | None:
+    async def classify_detail(self, text: str) -> SemanticMatch | None:
         if self._closed or self._failed or not eligible_text(text):
             return None
         if not self._may_accept():
@@ -106,6 +106,10 @@ class SemanticRuntime:
         except TimeoutError:
             return None
 
+    async def classify(self, text: str) -> str | None:
+        match = await self.classify_detail(text)
+        return match.intent if match is not None else None
+
     async def _run(self) -> None:
         try:
             while not self._queue.empty():
@@ -123,7 +127,11 @@ class SemanticRuntime:
                         self._report("Arcana 离线语义模型已加载")
                     if not text or reply.cancelled():
                         continue
-                    result = await asyncio.to_thread(self._index.classify, text)
+                    if hasattr(self._index, "classify_detail"):
+                        result = await asyncio.to_thread(self._index.classify_detail, text)
+                    else:
+                        intent = await asyncio.to_thread(self._index.classify, text)
+                        result = SemanticMatch(intent=intent, score=1.0, margin=1.0) if intent is not None else None
                     if not reply.cancelled() and not self._closed:
                         self._cache[key] = result
                         if len(self._cache) > 1024:

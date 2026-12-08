@@ -76,38 +76,67 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sum(len(e.sent_results) for e in (first, second, third)), 1)
         self.assertTrue(all(e.stopped and e.call_llm for e in (first, second, third)))
 
-    async def test_calendar_scope_and_unsafe_events(self):
-        self.expose("astrbot_plugin_checkin_calendar", {"checkin.query"})
-        good = ReadonlyEvent("查我的打卡月历 2026-12")
-        await self.run_handler(good)
-        self.assertEqual(self.calls, [("checkin.query", ("month", "2026-12"))])
-        self.assertEqual(len(good.sent_results), 1)
-        status = ReadonlyEvent("查询打卡状态", message_id="8")
-        month = ReadonlyEvent("查询打卡月历 2026-12", message_id="9")
-        for event in (status, month):
+    async def test_nikke_expanded_readonly_and_unsafe_events(self):
+        self.expose("astrbot_plugin_nikke", {
+            "nikke.pool", "nikke.announcement", "nikke.guide", "nikke.raid",
+            "nikke.solo_raid", "nikke.cdk_available", "nikke.wishlist",
+            "nikke.favorite_board", "nikke.portal", "nikke.roster",
+            "nikke.synchro", "nikke.me", "nikke.checkin_status", "nikke.growth",
+        })
+        cases = [
+            ("/尼基卡池 皮肤", "8", False, ("nikke.pool", ("皮肤",))),
+            ("/尼基公告", "9", False, ("nikke.announcement", ())),
+            ("/尼基攻略 竞技场 2", "10", False, ("nikke.guide", ("竞技场", "2"))),
+            ("/尼基突袭", "11", False, ("nikke.raid", ())),
+            ("/尼基单人突袭 我的", "12", False, ("nikke.solo_raid", ("我的",))),
+            ("/尼基兑换码", "13", False, ("nikke.cdk_available", ())),
+            ("/尼基愿望单 均衡", "14", False, ("nikke.wishlist", ("均衡",))),
+            ("/尼基本命榜", "15", False, ("nikke.favorite_board", ())),
+            ("/尼基工作台", "16", False, ("nikke.portal", ("workspace",))),
+            ("/尼基练度 红莲", "17", True, ("nikke.roster", ("红莲",))),
+            ("/尼基同步器 可升", "18", True, ("nikke.synchro", ("可升",))),
+            ("/尼基我的", "19", True, ("nikke.me", ("me",))),
+            ("/尼基签到状态", "20", True, ("nikke.checkin_status", ())),
+            ("/尼基养成历史", "21", True, ("nikke.growth", ())),
+        ]
+        for text, mid, group, expected in cases:
+            event = ReadonlyEvent(
+                text, message_id=mid,
+                private=not group, group_id="group-1" if group else "", targeted=True,
+            )
             await self.run_handler(event)
-            self.assertEqual(len(event.sent_results), 1)
-        self.assertEqual(self.calls[1:], [
-            ("checkin.query", ("status",)), ("checkin.query", ("month", "2026-12")),
-        ])
-        stale = ReadonlyEvent("查我的打卡状态", message_id="10")
+            self.assertEqual(len(event.sent_results), 1, text)
+            self.assertTrue(event.stopped, text)
+            self.assertEqual(self.calls[-1], expected, text)
+
+        stale = ReadonlyEvent("/尼基公告", message_id="30")
         stale.message_obj.raw_message["time"] -= 100
-        events = (
+        unsafe = (
             stale,
-            ReadonlyEvent("查我的打卡月历 2026-99", message_id="11"),
-            ReadonlyEvent("查我的打卡状态", message_id="12", user_id="someone-else"),
-            ReadonlyEvent("查我的打卡状态", message_id="13", private=False, group_id="group-1", targeted=True),
-            ReadonlyEvent("查我的打卡状态", message_id="14", segments=[{"type": "reply"}]),
-            ReadonlyEvent("🦌 状态", message_id="15"),
-            ReadonlyEvent("查询他人的打卡状态", message_id="16"),
-            ReadonlyEvent("查询打卡状态", message_id="17", private=False, group_id="group-1", targeted=True),
+            ReadonlyEvent("/尼基公告", message_id="31", user_id="someone-else"),
+            ReadonlyEvent("/尼基公告", message_id="32", segments=[{"type": "reply"}]),
+            ReadonlyEvent("🦌 状态", message_id="33"),
+            ReadonlyEvent("查我的打卡状态", message_id="34"),
+            ReadonlyEvent("/尼基日常", message_id="35"),
+            ReadonlyEvent("/尼基练度", message_id="36", private=False, group_id="group-1", targeted=False),
         )
-        for event in events:
+        before_calls = len(self.calls)
+        for event in unsafe:
             with self.subTest(event=event.message_obj.message_id):
                 await self.run_handler(event)
                 self.assertFalse(event.stopped)
                 self.assertFalse(event.sent_results)
-        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(len(self.calls), before_calls)
+
+    async def test_admin_status_and_help(self):
+        self.expose("astrbot_plugin_nikke", {"nikke.calendar", "nikke.roster"})
+        admin_event = ReadonlyEvent("/arcana状态", admin=True)
+        status_replies = [r async for r in self.plugin.status(admin_event)]
+        self.assertEqual(len(status_replies), 1)
+        self.assertIn("已连接 NIKKE 只读能力（2）", status_replies[0].text)
+        help_replies = [r async for r in self.plugin.help(admin_event)]
+        self.assertEqual(len(help_replies), 1)
+        self.assertIn("同步器", help_replies[0].text)
 
     async def test_mismatch_and_formal_command_pass(self):
         self.expose("astrbot_plugin_nikke", {"nikke.help"}, version=2)
