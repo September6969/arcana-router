@@ -1,9 +1,11 @@
 """在隔离的 AstrBot 进程中复验跨插件查询，不连接平台。"""
 
+import argparse
 import asyncio
 import hashlib
 import inspect
 import json
+import math
 import sqlite3
 import tempfile
 import time
@@ -24,6 +26,7 @@ from astrbot.core.star.context import Context
 from astrbot.core.star.star import StarMetadata, star_map, star_registry
 
 from arcana_router_lite.main import Main
+from arcana_router_lite.scripts.benchmark import _linux_cgroup_info, _linux_memory_info, _process_memory_info
 from arcana_router_lite.tests.route_probe.host_runner import create_local_event
 from astrbot_plugin_checkin_calendar.main import CheckinCalendarPlugin
 from astrbot_plugin_checkin_calendar.store import CalendarStore
@@ -48,7 +51,7 @@ def register(plugin, name, handler_names):
     return metadata, selected
 
 
-async def run():
+async def run(args):
     config = {
         "wake_prefix": ["/"],
         "admins_id": [],
@@ -127,13 +130,17 @@ async def run():
     calendar.timezone_name = calendar.timezone.key
     calendar.calendar_renderer = SimpleNamespace(close=no_close)
     host = Context.__new__(Context)
-    arcana = Main(host, {
+    settings = {
         "readonly_scope": "local-platform|local-bot|local-user|local-group",
         "readonly_retry_window_s": 10,
-    })
-    await arcana.initialize()
+    }
+    if args.model_dir and args.index_dir:
+        settings.update(semantic_mode="auto", semantic_model_dir=args.model_dir, semantic_index_dir=args.index_dir)
+    arcana = None if args.bench == "baseline" else Main(host, settings)
+    if arcana is not None:
+        await arcana.initialize()
     await asyncio.sleep(1.1)
-    _, arcana_handlers = register(arcana, "arcana_router_lite", {"on_message"})
+    arcana_handlers = [] if arcana is None else register(arcana, "arcana_router_lite", {"on_message"})[1]
     _, nikke_handlers = register(nikke, "astrbot_plugin_nikke", {"nikke"})
     calendar_meta, calendar_handlers = register(calendar, "astrbot_plugin_checkin_calendar", {"checkin"})
     from astrbot.core.star.star_handler import star_handlers_registry
@@ -158,9 +165,56 @@ async def run():
         }
         return message
 
+    if args.bench:
+        from astrbot.core import logger
+
+        logger.setLevel("CRITICAL")
+        handler_times = []
+        if arcana is not None:
+            original = arcana_handlers[0].handler
+
+            async def measured(message):
+                start = time.perf_counter_ns()
+                try:
+                    async for response in original(message):
+                        yield response
+                finally:
+                    handler_times.append(time.perf_counter_ns() - start)
+
+            arcana_handlers[0].handler = measured
+        pipeline = []
+        replies = 0
+        for n in range(args.samples + 20):
+            message = event("早安" if n % 4 == 0 else "随便说一句用于基准", str(n))
+            message.message_obj.sender.user_id = f"bench-{n}"
+            message.session_id = f"bench-{n}"
+            start = time.perf_counter_ns()
+            await scheduler.execute(message)
+            if n >= 20:
+                pipeline.append(time.perf_counter_ns() - start)
+                replies += len(message.outbound)
+        if arcana is not None:
+            assert len(handler_times) == args.samples + 20
+        expected = sum(n % 4 == 0 for n in range(20, args.samples + 20))
+        assert replies == (expected if arcana is not None else 0), (replies, expected)
+        snapshot = _process_memory_info()
+        if arcana is not None:
+            await arcana.terminate()
+        latency = lambda values: (sorted(values)[math.ceil(len(values) * 0.95) - 1] / 1e6) if values else None
+        print(json.dumps({
+            "mode": args.bench, "samples": len(pipeline), "replies": replies,
+            "pipeline_p95_ms": latency(pipeline), "arcana_handler_p95_ms": latency(handler_times[20:]),
+            "process": snapshot, "cgroup": _linux_cgroup_info(), "physical": _linux_memory_info(),
+        }))
+        return
+
     with tempfile.TemporaryDirectory() as root:
         path = Path(root) / "calendar.sqlite3"
         calendar.store = ObservedStore(path)
+        calendar.runtime = SimpleNamespace(
+            store=calendar.store, settings=SimpleNamespace(timezone=calendar.timezone),
+            now=lambda: datetime.now(calendar.timezone), close=no_close,
+        )
         now = datetime.now(calendar.timezone)
         actor = json.dumps(["local-platform", "local-bot", "local-user"], ensure_ascii=False)
         calendar.store.change(actor, "fixture", "add", now)
@@ -203,6 +257,18 @@ async def run():
         group = event("查我的打卡状态", "7", group=True, mention=True)
         await scheduler.execute(group)
         assert not group.outbound and counters["calendar"] == 2
+        if args.model_dir:
+            for _ in range(50):
+                if arcana._semantic.status == "ready":
+                    break
+                await asyncio.sleep(0.1)
+            assert arcana._semantic.status == "ready", arcana._semantic.status
+            semantic = event("忙完这一天我精疲力竭", "10")
+            await scheduler.execute(semantic)
+            assert len(semantic.outbound) == 1 and semantic.call_llm
+            blocked = event("我累到感觉胸口发紧", "11")
+            await scheduler.execute(blocked)
+            assert not blocked.outbound
         await calendar.terminate()
         calendar_meta.activated = False
         disabled = event("查我的打卡状态", "8")
@@ -216,8 +282,17 @@ async def run():
         "positive_schedule_replies": len(schedule.outbound),
         "formal_nikke_help_and_calendar_help": True, "group_calendar_query_blocked": True,
         "unloaded_provider_blocked": True, "test_transport": "local_spy",
+        "semantic_positive_and_guard": bool(args.model_dir),
     }))
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bench", choices=("baseline", "lite"))
+    parser.add_argument("--samples", type=int, default=1000)
+    parser.add_argument("--model-dir")
+    parser.add_argument("--index-dir")
+    arguments = parser.parse_args()
+    if bool(arguments.model_dir) != bool(arguments.index_dir) or arguments.samples < 1:
+        parser.error("模型和索引路径须同时提供，且样本数必须为正")
+    asyncio.run(run(arguments))

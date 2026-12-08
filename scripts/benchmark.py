@@ -9,7 +9,6 @@ import json
 import math
 import os
 import platform
-import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -24,6 +23,7 @@ if str(_ROOT) not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
+from core.linux_resources import _linux_cgroup_directory, _linux_memory_info
 from tests.host_stub import HostStub, StubEvent
 
 
@@ -45,86 +45,6 @@ def _read_integer(path: Path) -> int | None:
     except ValueError:
         return None
     return parsed if parsed >= 0 else None
-
-
-def _linux_memory_info() -> dict[str, int | None]:
-    """读取 Linux 可见的物理内存总量与 MemAvailable。"""
-    result: dict[str, int | None] = {"total_bytes": None, "available_bytes": None}
-    try:
-        rows = Path("/proc/meminfo").read_text(encoding="ascii").splitlines()
-    except (OSError, UnicodeError):
-        return result
-    for row in rows:
-        name, separator, rest = row.partition(":")
-        if not separator or name not in {"MemTotal", "MemAvailable"}:
-            continue
-        fields = rest.split()
-        if len(fields) >= 2 and fields[1] == "kB":
-            try:
-                result["total_bytes" if name == "MemTotal" else "available_bytes"] = int(fields[0]) * 1024
-            except ValueError:
-                pass
-    return result
-
-
-def _unescape_mount_path(value: str) -> str:
-    """还原 mountinfo 中以八进制形式转义的挂载路径。"""
-    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
-
-
-def _linux_cgroup_directory(controller: str) -> Path:
-    """根据当前进程成员路径和 mountinfo 定位实际 cgroup 目录。"""
-    fallback = Path("/sys/fs/cgroup")
-    if controller in {"memory", "cpu"}:
-        fallback /= controller
-    try:
-        memberships = Path("/proc/self/cgroup").read_text(encoding="ascii").splitlines()
-        mount_rows = Path("/proc/self/mountinfo").read_text(encoding="ascii").splitlines()
-    except (OSError, UnicodeError):
-        return fallback
-
-    member_path = None
-    for row in memberships:
-        fields = row.split(":", 2)
-        if len(fields) != 3:
-            continue
-        controllers = fields[1].split(",") if fields[1] else []
-        if (controller == "unified" and not controllers) or controller in controllers:
-            member_path = fields[2]
-            break
-    if member_path is None:
-        return fallback
-
-    for row in mount_rows:
-        before, separator, after = row.partition(" - ")
-        if not separator:
-            continue
-        mount_fields = before.split()
-        filesystem_fields = after.split()
-        if len(mount_fields) < 6 or len(filesystem_fields) < 3:
-            continue
-        filesystem = filesystem_fields[0]
-        if controller == "unified":
-            if filesystem != "cgroup2":
-                continue
-        else:
-            if filesystem != "cgroup":
-                continue
-            mounted_controllers = set(filesystem_fields[2].split(","))
-            mounted_controllers.update(mount_fields[5].split(","))
-            if controller not in mounted_controllers:
-                continue
-
-        mount_root = Path(_unescape_mount_path(mount_fields[3]))
-        mount_point = Path(_unescape_mount_path(mount_fields[4]))
-        member = Path(member_path)
-        try:
-            relative = member.relative_to(mount_root)
-        except ValueError:
-            continue
-        return mount_point / relative
-
-    return fallback
 
 
 def _linux_cgroup_info() -> dict[str, Any]:
@@ -510,7 +430,7 @@ async def _run(samples: int) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="记录 Arcana Router Lite 本机 smoke 与资源测量边界。")
-    parser.add_argument("--mode", choices=("lite",), default="lite", help="当前只提供 Lite；语义运行时尚未完成。")
+    parser.add_argument("--mode", choices=("lite",), default="lite", help="Lite 替身测试；真实模型使用 probe_semantic。")
     parser.add_argument("--samples", type=int, default=1000, help="暖态消息数，范围 1000 到 100000。")
     parser.add_argument(
         "--output",

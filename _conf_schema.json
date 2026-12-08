@@ -1,4 +1,25 @@
 {
+  "semantic_mode": {
+    "description": "语义运行模式（lite 或 auto）",
+    "type": "string",
+    "default": "lite"
+  },
+  "semantic_model_dir": {
+    "description": "已校验离线语义模型目录",
+    "type": "string",
+    "default": ""
+  },
+  "semantic_index_dir": {
+    "description": "与当前角色包一致的离线语义索引目录",
+    "type": "string",
+    "default": ""
+  },
+  "dialogue_scope": {
+    "description": "对话灰度范围（平台 ID|机器人 ID|测试者 ID|群 ID）",
+    "type": "string",
+    "default": "",
+    "hint": "留空使用正常对话作用范围，填写时第四段留空仅允许指定私聊。"
+  },
   "readonly_scope": {
     "description": "只读灰度范围（平台 ID|机器人 ID|测试者 ID|群 ID）",
     "type": "string",

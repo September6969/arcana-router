@@ -45,12 +45,16 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_model_files(model_dir: Path | None = None) -> dict[str, Path]:
+def verify_model_files(
+    model_dir: Path | None = None, *, only: frozenset[str] | None = None,
+) -> dict[str, Path]:
     root = model_dir or default_model_dir()
     declared = load_manifest()["model"]["files"]
     resolved: dict[str, Path] = {}
     failures: list[str] = []
     for relative, metadata in declared.items():
+        if only is not None and relative not in only:
+            continue
         path = root.joinpath(*relative.split("/"))
         resolved[relative] = path
         if not path.is_file():
@@ -67,64 +71,71 @@ def verify_model_files(model_dir: Path | None = None) -> dict[str, Path]:
     return resolved
 
 
-def encode_texts(
-    texts: Iterable[str],
-    *,
-    model_dir: Path | None = None,
-    variant: str = "int8",
-) -> Any:
-    """用固定 tokenizer 和 CPU ONNX 会话生成 CLS、L2 归一化向量。"""
-    import numpy as np
-    import onnxruntime as ort
-    from tokenizers import Tokenizer
+class Encoder:
+    """共享固定 tokenizer 和单线程 CPU 会话。"""
 
-    paths = verify_model_files(model_dir)
-    model = load_manifest()["model"]
-    if variant not in {"fp32", "int8"}:
-        raise ValueError("variant 必须为 fp32 或 int8")
-    model_path = paths["onnx/model.onnx" if variant == "fp32" else "onnx/model_int8.onnx"]
+    def __init__(self, model_dir: Path | None = None, *, variant: str = "int8", runtime: bool = False):
+        if variant not in {"fp32", "int8"}:
+            raise ValueError("variant 必须为 fp32 或 int8")
+        model_file = "onnx/model.onnx" if variant == "fp32" else "onnx/model_int8.onnx"
+        only = frozenset({model_file, "tokenizer.json"}) if runtime else None
+        paths = verify_model_files(model_dir, only=only)
 
-    tokenizer = Tokenizer.from_file(str(paths["tokenizer.json"]))
-    tokenizer.enable_truncation(max_length=model["max_sequence_length"])
-    session_options = ort.SessionOptions()
-    session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-    session_options.intra_op_num_threads = 1
-    session_options.inter_op_num_threads = 1
-    session = ort.InferenceSession(
-        str(model_path),
-        sess_options=session_options,
-        providers=["CPUExecutionProvider"],
-    )
-    input_names = {item.name for item in session.get_inputs()}
-    expected_names = set(model["input_names"])
-    if input_names != expected_names:
-        raise ArtifactError(f"ONNX 输入不匹配：{sorted(input_names)} != {sorted(expected_names)}")
-    output_names = [item.name for item in session.get_outputs()]
-    if model["output_name"] not in output_names:
-        raise ArtifactError(f"ONNX 输出缺少 {model['output_name']}：{output_names}")
+        import numpy as np
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
 
-    vectors = []
-    for text in texts:
+        self.np = np
+        self.model = load_manifest()["model"]
+        self.tokenizer = Tokenizer.from_file(str(paths["tokenizer.json"]))
+        if not runtime:
+            self.tokenizer.enable_truncation(max_length=self.model["max_sequence_length"])
+        options = ort.SessionOptions()
+        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        options.intra_op_num_threads = options.inter_op_num_threads = 1
+        if runtime:
+            options.enable_cpu_mem_arena = False
+            options.enable_mem_pattern = False
+        self.session = ort.InferenceSession(
+            str(paths[model_file]), sess_options=options, providers=["CPUExecutionProvider"],
+        )
+        if {item.name for item in self.session.get_inputs()} != set(self.model["input_names"]):
+            raise ArtifactError("ONNX 输入不匹配")
+        if self.model["output_name"] not in {item.name for item in self.session.get_outputs()}:
+            raise ArtifactError("ONNX 输出不匹配")
+
+    def encode(self, text: str, *, max_tokens: int | None = None) -> Any:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("文本必须是非空字符串")
-        encoding = tokenizer.encode(text, add_special_tokens=True)
+        encoding = self.tokenizer.encode(text, add_special_tokens=True)
+        if max_tokens is not None and len(encoding.ids) > max_tokens:
+            return None
+        np = self.np
         feeds = {
             "input_ids": np.asarray([encoding.ids], dtype=np.int64),
             "attention_mask": np.asarray([encoding.attention_mask], dtype=np.int64),
             "token_type_ids": np.asarray([encoding.type_ids], dtype=np.int64),
         }
-        output = session.run([model["output_name"]], feeds)[0]
-        if output.ndim != 3 or output.shape[0] != 1 or output.shape[2] != model["dimension"]:
-            raise ArtifactError(f"ONNX 输出维度无效：{output.shape}")
+        output = self.session.run([self.model["output_name"]], feeds)[0]
+        if output.ndim != 3 or output.shape[0] != 1 or output.shape[2] != self.model["dimension"]:
+            raise ArtifactError("ONNX 输出维度无效")
         vector = output[0, 0, :].astype(np.float32, copy=False)
         norm = float(np.linalg.norm(vector))
         if not np.isfinite(norm) or norm <= 0:
             raise ArtifactError("模型输出范数无效")
-        vectors.append(vector / norm)
-    return np.asarray(vectors, dtype=np.float32)
+        return vector / norm
 
 
-def verify_index(index_dir: Path, model_dir: Path | None = None) -> dict[str, Any]:
+def encode_texts(
+    texts: Iterable[str], *, model_dir: Path | None = None, variant: str = "int8",
+) -> Any:
+    encoder = Encoder(model_dir, variant=variant)
+    return encoder.np.asarray([encoder.encode(text) for text in texts], dtype=encoder.np.float32)
+
+
+def verify_index(
+    index_dir: Path, model_dir: Path | None = None, *, runtime: bool = False,
+) -> dict[str, Any]:
     """校验索引清单、向量内容、模型绑定与维度。"""
     import numpy as np
 
@@ -142,7 +153,8 @@ def verify_index(index_dir: Path, model_dir: Path | None = None) -> dict[str, An
         raise ArtifactError("索引向量 SHA256 不匹配")
 
     model = load_manifest()["model"]
-    verify_model_files(model_dir)
+    if not runtime:
+        verify_model_files(model_dir)
     expected_model_sha = model["files"]["onnx/model_int8.onnx"]["sha256"]
     if manifest.get("model_sha256") != expected_model_sha:
         raise ArtifactError("索引绑定的模型 SHA256 不匹配")

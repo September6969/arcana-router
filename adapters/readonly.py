@@ -13,7 +13,10 @@ from ..core.idempotency import IdempotencyKey, IdempotencyStore
 _NIKKE = "astrbot_plugin_nikke"
 _CALENDAR = "astrbot_plugin_checkin_calendar"
 _SCHEDULE = re.compile(r"[／/]尼基[ \t]*日程(?:[ \t]+(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
-_MONTH = re.compile(r"(?:查我的打卡月历|查询打卡月历)(?:[ \t]+((?!0000|9999)[0-9]{4}-(?:0[1-9]|1[0-2])))?")
+_CHECKIN = re.compile(
+    r"(?:请)?(?:查|查询|查看)(?:一下)?(?:我的|本人)?打卡"
+    r"(?:(状态)|月历(?:[ \t]+((?!0000|9999)[0-9]{4}-(?:0[1-9]|1[0-2])))?)"
+)
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
@@ -24,11 +27,10 @@ def _match(text, private):
     if match and (match[2] is None or int(match[2]) > 0):
         return _NIKKE, "nikke.calendar", tuple(value for value in match.groups() if value is not None)
     if private:
-        if text in {"查我的打卡状态", "查询打卡状态"}:
-            return _CALENDAR, "checkin.query", ("status",)
-        match = _MONTH.fullmatch(text)
+        match = _CHECKIN.fullmatch(text.rstrip("。？?"))
         if match:
-            return _CALENDAR, "checkin.query", ("month", match[1]) if match[1] else ("month",)
+            args = ("status",) if match[1] else ("month", match[2]) if match[2] else ("month",)
+            return _CALENDAR, "checkin.query", args
     return None
 
 

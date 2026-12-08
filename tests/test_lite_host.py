@@ -90,7 +90,8 @@ class LiteHostTests(unittest.IsolatedAsyncioTestCase):
             set(schema),
             {
                 "enabled", "dialogue_enabled", "diagnostics_enabled", "conversation_cooldown_s", "timezone",
-                "readonly_scope", "readonly_retry_window_s",
+                "readonly_scope", "readonly_retry_window_s", "dialogue_scope",
+                "semantic_mode", "semantic_model_dir", "semantic_index_dir",
             },
         )
         self.assertIs(type(self.host.config["enabled"]), bool)

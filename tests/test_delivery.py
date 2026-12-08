@@ -147,8 +147,8 @@ class LiteDeliveryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(sum(len(receipt.sent_texts) for receipt in receipts), 1)
         self.assertEqual(self.harness.spies.replies, 1)
-        self.assertEqual(self.harness.spies.llm_fallbacks, 1)
-        self.assertEqual(self.harness.spies.llm_suppressions, 1)
+        self.assertEqual(self.harness.spies.llm_fallbacks, 0)
+        self.assertEqual(self.harness.spies.llm_suppressions, 2)
         self.assert_no_plugin_side_effects()
 
     async def test_handler_exception_has_no_side_effect_and_next_event_recovers(self) -> None:

@@ -29,6 +29,7 @@ class Main(star.Star):
         settings = self._read_settings(config)
         self._enabled = settings["enabled"]
         self._dialogue_enabled = settings["dialogue_enabled"]
+        self._dialogue_scope = settings["dialogue_scope"]
         self._diagnostics_enabled = settings["diagnostics_enabled"]
         self._conversation_cooldown_s = settings["conversation_cooldown_s"]
         self._timezone = settings["timezone"]
@@ -38,6 +39,13 @@ class Main(star.Star):
         self._readonly = ReadonlyRouter(
             context, self._diagnostics, settings["readonly_scope"], settings["readonly_retry_window_s"],
         )
+        self._semantic = None
+        if settings["semantic_mode"] == "auto":
+            from .semantic.runtime import SemanticRuntime
+
+            self._semantic = SemanticRuntime(
+                Path(settings["semantic_model_dir"]), Path(settings["semantic_index_dir"]), self._persona,
+            )
         self._terminated = False
 
     @staticmethod
@@ -47,11 +55,15 @@ class Main(star.Star):
         allowed = {
             "enabled",
             "dialogue_enabled",
+            "dialogue_scope",
             "diagnostics_enabled",
             "conversation_cooldown_s",
             "timezone",
             "readonly_scope",
             "readonly_retry_window_s",
+            "semantic_mode",
+            "semantic_model_dir",
+            "semantic_index_dir",
         }
         unknown = raw.keys() - allowed
         if unknown:
@@ -63,12 +75,21 @@ class Main(star.Star):
         cooldown = raw.get("conversation_cooldown_s", 5)
         timezone_name = raw.get("timezone", "UTC")
         scope_text = raw.get("readonly_scope", "")
+        dialogue_scope_text = raw.get("dialogue_scope", "")
         window = raw.get("readonly_retry_window_s", 0)
-        if not isinstance(scope_text, str) or type(window) is not int or not 0 <= window <= 3600:
+        if type(window) is not int or not 0 <= window <= 3600:
             raise ValueError("只读灰度范围或重投窗口无效")
-        scope = tuple(scope_text.split("|")) if scope_text else ()
-        if scope and (len(scope) != 4 or not all(scope[:3])):
-            raise ValueError("只读灰度范围须为 平台|机器人|测试者|群")
+        scope = Main._parse_scope(scope_text)
+        dialogue_scope = Main._parse_scope(dialogue_scope_text)
+        semantic_mode = raw.get("semantic_mode", "lite")
+        model_dir = raw.get("semantic_model_dir", "")
+        index_dir = raw.get("semantic_index_dir", "")
+        if semantic_mode not in ("lite", "auto") or not all(
+            isinstance(path, str) for path in (model_dir, index_dir)
+        ):
+            raise ValueError("语义模式或离线工件路径无效")
+        if semantic_mode == "auto" and (not model_dir.strip() or not index_dir.strip()):
+            raise ValueError("语义模式需要设置离线模型和索引目录")
         if any(type(flag) is not bool for flag in (enabled, dialogue_enabled, diagnostics_enabled)):
             raise ValueError("enabled、dialogue_enabled 与 diagnostics_enabled 必须为布尔值")
         if type(cooldown) is not int or cooldown < 0 or cooldown > 3600:
@@ -82,21 +103,38 @@ class Main(star.Star):
         return {
             "enabled": enabled,
             "dialogue_enabled": dialogue_enabled,
+            "dialogue_scope": dialogue_scope,
             "diagnostics_enabled": diagnostics_enabled,
             "conversation_cooldown_s": cooldown,
             "timezone": local_timezone,
             "readonly_scope": scope,
             "readonly_retry_window_s": window,
+            "semantic_mode": semantic_mode,
+            "semantic_model_dir": model_dir,
+            "semantic_index_dir": index_dir,
         }
+
+    @staticmethod
+    def _parse_scope(text: object) -> tuple[str, ...]:
+        if not isinstance(text, str):
+            raise ValueError("灰度范围须为字符串")
+        scope = tuple(text.split("|")) if text else ()
+        if scope and (len(scope) != 4 or not all(scope[:3])):
+            raise ValueError("灰度范围须为 平台|机器人|测试者|群")
+        return scope
 
     async def initialize(self) -> None:
         """加载插件时启用路由。"""
         self._terminated = False
+        if self._semantic is not None and self._enabled and self._dialogue_enabled:
+            self._semantic.warmup()
 
     async def terminate(self) -> None:
         """卸载时清空短期状态，避免重载后沿用旧会话冷却。"""
         self._terminated = True
         await self._readonly.close()
+        if self._semantic is not None:
+            await self._semantic.close()
         self._state = DialogueStateStore(capacity=_STATE_CAPACITY, ttl_s=_STATE_TTL_S)
         self._diagnostics = AggregateDiagnostics()
 
@@ -117,6 +155,12 @@ class Main(star.Star):
             return
         if not self._dialogue_enabled:
             return
+        if self._dialogue_scope:
+            platform, bot, user, group = self._dialogue_scope
+            if (context.platform, context.bot, context.user_id) != (platform, bot, user):
+                return
+            if context.scene != "private" and context.conversation != group:
+                return
 
         result = await select_dialogue(
             event.get_message_str(),
@@ -125,8 +169,13 @@ class Main(star.Star):
             self._state,
             local_timezone=self._timezone,
             conversation_cooldown_s=self._conversation_cooldown_s,
+            semantic=self._semantic.classify if self._semantic is not None else None,
         )
         self._diagnostics.record("route", result.decision.reason_code)
+        if self._terminated:
+            return
+        if result.state_status == "DUPLICATE_MESSAGE":
+            event.should_call_llm(True)
         if result.decision.kind != "DIALOGUE" or result.reply is None:
             return
 
@@ -172,4 +221,5 @@ class Main(star.Star):
             return
         counters = self._diagnostics.snapshot()
         body = "\n".join(f"{key}={value}" for key, value in counters.items())
-        yield event.plain_result("Arcana Router Lite\n" + (body or "暂无计数"))
+        title = "Arcana Router Lite" if self._semantic is None else f"Arcana Router ({self._semantic.status})"
+        yield event.plain_result(title + "\n" + (body or "暂无计数"))

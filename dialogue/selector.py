@@ -6,7 +6,7 @@ import math
 import random
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timezone, tzinfo
 from fractions import Fraction
@@ -72,6 +72,7 @@ async def select_dialogue(
     local_timezone: tzinfo = timezone.utc,
     random_value: Callable[[], float] | None = None,
     conversation_cooldown_s: int | None = None,
+    semantic: Callable[[str], Awaitable[str | None]] | None = None,
 ) -> DialogueResult:
     """异步宿主入口；确认单一简单意图后才会消费状态。"""
     if not _is_eligible_context(context):
@@ -89,6 +90,13 @@ async def select_dialogue(
     if _is_negative_example(intents, normalized):
         return _result("PASS", None, "NEGATIVE_EXAMPLE", "NOT_CHECKED")
     matches = _find_matches(intents, normalized)
+    if not matches and semantic is not None:
+        predicted = await semantic(normalized)
+        if predicted is not None:
+            matches = [
+                (intent, "SEMANTIC") for intent in intents
+                if isinstance(intent, Mapping) and intent.get("intent_id") == predicted
+            ]
     if not matches:
         return _result("PASS", None, "NO_MATCH", "NOT_CHECKED")
     if len(matches) != 1:
