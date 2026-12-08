@@ -21,6 +21,6 @@
     "S02": {"status": "DONE", "strikes": 0, "commit": "75c325a3de30bc8a81dcd8e9266a6007cff9f3ea"},
     "S03": {"status": "QUARANTINED", "strikes": 0, "commit": "7e30982ec3401af78372d9c8f37a5ab900ce70a4"},
     "S04": {"status": "DONE", "strikes": 0, "commit": "1f006f7bf5473d12e250b02c082392fafb758275"},
-    "S05": {"status": "TODO", "strikes": 0, "commit": null}
+    "S05": {"status": "QUARANTINED", "strikes": 0, "commit": null}
   }
 }
