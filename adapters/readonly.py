@@ -20,7 +20,7 @@ _CHECKIN = re.compile(
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
-def _match(text, private):
+def match_readonly(text, private):
     if text in {"/尼基帮助", "／尼基帮助", "/尼基 帮助", "／尼基 帮助"}:
         return _NIKKE, "nikke.help", ()
     match = _SCHEDULE.fullmatch(text)
@@ -29,7 +29,9 @@ def _match(text, private):
     if private:
         match = _CHECKIN.fullmatch(text.rstrip("。？?"))
         if match:
-            args = ("status",) if match[1] else ("month", match[2]) if match[2] else ("month",)
+            if match[1]:
+                return _CALENDAR, "checkin.query", ("status",)
+            args = ("month", match[2]) if match[2] else ("month",)
             return _CALENDAR, "checkin.query", args
     return None
 
@@ -121,7 +123,7 @@ class ReadonlyRouter:
         raw, text = self._onebot_message(event, context)
         if raw is None:
             return False
-        match = _match(text, private)
+        match = match_readonly(text, private)
         if match is None:
             return False
         name, capability, args = match

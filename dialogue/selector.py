@@ -188,6 +188,18 @@ def _is_negative_example(intents: list[object], normalized: str) -> bool:
     )
 
 
+def preview_intent(text: str, persona: Mapping[str, Any]) -> tuple[str, str]:
+    """只查看 Lite 候选，不运行语义或读写会话状态。"""
+    normalized = _normalize(text)
+    intents = persona["intents"]
+    if _is_negative_example(intents, normalized):
+        return "PASS", "NEGATIVE_EXAMPLE"
+    matches = _find_matches(intents, normalized)
+    if len(matches) == 1:
+        return matches[0][0]["intent_id"], matches[0][1]
+    return "PASS", "AMBIGUOUS_INTENT" if matches else "NO_MATCH"
+
+
 def _is_eligible_context(context: DialogueContext) -> bool:
     return (
         isinstance(context, DialogueContext)

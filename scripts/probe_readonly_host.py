@@ -54,7 +54,7 @@ def register(plugin, name, handler_names):
 async def run(args):
     config = {
         "wake_prefix": ["/"],
-        "admins_id": [],
+        "admins_id": ["local-user"],
         "plugin_set": ["arcana_router_lite", "astrbot_plugin_nikke", "astrbot_plugin_checkin_calendar"],
         "disable_builtin_commands": False,
         "provider_settings": {"enable": True, "prompt_prefix": "", "identifier": "probe", "wake_prefix": ""},
@@ -140,7 +140,8 @@ async def run(args):
     if arcana is not None:
         await arcana.initialize()
     await asyncio.sleep(1.1)
-    arcana_handlers = [] if arcana is None else register(arcana, "arcana_router_lite", {"on_message"})[1]
+    handler_names = {"on_message"} if args.bench else {"on_message", "preview"}
+    arcana_handlers = [] if arcana is None else register(arcana, "arcana_router_lite", handler_names)[1]
     _, nikke_handlers = register(nikke, "astrbot_plugin_nikke", {"nikke"})
     calendar_meta, calendar_handlers = register(calendar, "astrbot_plugin_checkin_calendar", {"checkin"})
     from astrbot.core.star.star_handler import star_handlers_registry
@@ -227,6 +228,10 @@ async def run(args):
         assert "当天 1 次" in status.outbound[0]
         assert counters["calendar"] == 2
         assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+        preview = event("/arcana试判 查询打卡状态", "12")
+        await scheduler.execute(preview)
+        assert len(preview.outbound) == 1 and "checkin.query" in preview.outbound[0]
+        assert counters["calendar"] == 2 and hashlib.sha256(path.read_bytes()).hexdigest() == before
         assert sorted(p.name for p in path.parent.iterdir()) == [path.name]
         with closing(calendar.store._connect_readonly()) as connection:
             try:
@@ -282,6 +287,7 @@ async def run(args):
         "positive_schedule_replies": len(schedule.outbound),
         "formal_nikke_help_and_calendar_help": True, "group_calendar_query_blocked": True,
         "unloaded_provider_blocked": True, "test_transport": "local_spy",
+        "admin_preview_without_business_calls": True,
         "semantic_positive_and_guard": bool(args.model_dir),
     }))
 

@@ -8,11 +8,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from astrbot.api import star
 from astrbot.api.event import AstrMessageEvent, filter
+from astrbot.core.star.filter.command import GreedyStr
 
-from .adapters.readonly import ReadonlyRouter
+from .adapters.readonly import ReadonlyRouter, match_readonly
 from .core.diagnostics import AggregateDiagnostics
 from .dialogue.schema import load_persona
-from .dialogue.selector import DialogueContext, select_dialogue
+from .dialogue.selector import DialogueContext, preview_intent, select_dialogue
 from .dialogue.state import DialogueStateStore
 
 
@@ -223,3 +224,17 @@ class Main(star.Star):
         body = "\n".join(f"{key}={value}" for key, value in counters.items())
         title = "Arcana Router Lite" if self._semantic is None else f"Arcana Router ({self._semantic.status})"
         yield event.plain_result(title + "\n" + (body or "暂无计数"))
+
+    @filter.permission_type(filter.PermissionType.ADMIN, raise_error=False)
+    @filter.command("arcana试判")
+    async def preview(self, event: AstrMessageEvent, sample: GreedyStr):
+        """返回规则候选，不调用目标插件、推理模型或会话状态。"""
+        if not event.is_admin() or not self._diagnostics_enabled:
+            return
+        text = sample.strip()
+        match = match_readonly(text, event.is_private_chat())
+        if match is not None:
+            label, method = match[1], "READONLY_RULE"
+        else:
+            label, method = preview_intent(text, self._persona)
+        yield event.plain_result(f"Arcana 试判\n候选：{label}\n判定：{method}")

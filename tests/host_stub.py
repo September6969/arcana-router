@@ -129,12 +129,15 @@ def _make_astrbot_modules() -> dict[str, ModuleType]:
     event_module.__path__ = []
     event_module.AstrMessageEvent = StubEvent
     event_module.filter = filter_module
+    command_module = ModuleType("astrbot.core.star.filter.command")
+    command_module.GreedyStr = str
     return {
         "astrbot": astrbot_module,
         "astrbot.api": api_module,
         "astrbot.api.star": star_module,
         "astrbot.api.event": event_module,
         "astrbot.api.event.filter": filter_module,
+        "astrbot.core.star.filter.command": command_module,
     }
 
 
@@ -286,7 +289,9 @@ class HostStub:
                 self.permission_denials += 1
                 status = "DENIED"
             else:
-                await self._invoke(matched[2], event)
+                handler = matched[2]
+                args = command_text.split(maxsplit=1)[1:] if len(inspect.signature(handler).parameters) > 1 else []
+                await self._invoke(handler, event, *args)
                 status = "HANDLED"
         elif command_text.startswith("/"):
             status = "PASS"
@@ -313,8 +318,8 @@ class HostStub:
         )
 
     @staticmethod
-    async def _invoke(handler, event: StubEvent) -> None:
-        result = handler(event)
+    async def _invoke(handler, event: StubEvent, *args) -> None:
+        result = handler(event, *args)
         if inspect.isasyncgen(result):
             async for item in result:
                 event.sent_results.append(item)

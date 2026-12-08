@@ -82,6 +82,17 @@ class LiteHostTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(receipt.llm_calls, 0)
         self.assertEqual(self.host.business_calls, 0)
 
+    async def test_admin_preview_preserves_state_and_business(self) -> None:
+        await self.host.load()
+        event = StubEvent("/arcana试判 /尼基日程 14 001", message_id="preview", admin=True)
+        receipt = await self.host.dispatch(event)
+        self.assertIn("候选：nikke.calendar", receipt.sent_texts[0])
+        self.assertNotIn("001", receipt.sent_texts[0])
+        self.assertEqual((await self.host.instance._state.counts())["total"], 0)
+        self.assertEqual(self.host.business_calls, 0)
+        denied = await self.host.dispatch(StubEvent("/arcana试判 早安", message_id="denied"))
+        self.assertEqual(denied.status, "DENIED")
+
     async def test_astrbot_object_schema_defaults_and_types(self) -> None:
         await self.host.load()
         schema_path = Path(__file__).resolve().parents[1] / "_conf_schema.json"
