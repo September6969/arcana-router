@@ -35,6 +35,7 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
         await self.host.load({
             "readonly_scope": "stub-platform|stub-bot|user-1|group-1",
             "readonly_retry_window_s": 5,
+            "dialogue_enabled": False,
         })
         self.plugin = self.host.instance
         self.plugin._readonly._accept_after = int(time.time())
@@ -109,3 +110,9 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
         await self.run_handler(formal)
         self.assertFalse(formal.stopped)
         self.assertEqual(self.calls, [])
+
+    async def test_readonly_pilot_preserves_existing_dialogue(self):
+        event = ReadonlyEvent("早安")
+        self.assertEqual(await self.run_handler(event), [])
+        self.assertFalse(event.call_llm)
+        self.assertFalse(event.stopped)

@@ -12,10 +12,16 @@
     "hint": "仅在已有重投窗口证据时设置，0 禁用自动读取。"
   },
   "enabled": {
-    "description": "是否启用本地对话路由",
+    "description": "是否启用 Arcana 路由",
     "type": "bool",
     "default": true,
     "hint": "关闭后所有普通消息都交回 AstrBot 原有处理流程。"
+  },
+  "dialogue_enabled": {
+    "description": "是否启用本地对话",
+    "type": "bool",
+    "default": true,
+    "hint": "仅验证只读查询时可关闭，避免改变普通对话。"
   },
   "diagnostics_enabled": {
     "description": "是否允许管理员查看聚合诊断",

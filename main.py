@@ -28,6 +28,7 @@ class Main(star.Star):
         self.context = context
         settings = self._read_settings(config)
         self._enabled = settings["enabled"]
+        self._dialogue_enabled = settings["dialogue_enabled"]
         self._diagnostics_enabled = settings["diagnostics_enabled"]
         self._conversation_cooldown_s = settings["conversation_cooldown_s"]
         self._timezone = settings["timezone"]
@@ -45,6 +46,7 @@ class Main(star.Star):
         raw = dict(config or {})
         allowed = {
             "enabled",
+            "dialogue_enabled",
             "diagnostics_enabled",
             "conversation_cooldown_s",
             "timezone",
@@ -56,6 +58,7 @@ class Main(star.Star):
             raise ValueError("未知插件配置项")
 
         enabled = raw.get("enabled", True)
+        dialogue_enabled = raw.get("dialogue_enabled", True)
         diagnostics_enabled = raw.get("diagnostics_enabled", True)
         cooldown = raw.get("conversation_cooldown_s", 5)
         timezone_name = raw.get("timezone", "UTC")
@@ -66,8 +69,8 @@ class Main(star.Star):
         scope = tuple(scope_text.split("|")) if scope_text else ()
         if scope and (len(scope) != 4 or not all(scope[:3])):
             raise ValueError("只读灰度范围须为 平台|机器人|测试者|群")
-        if type(enabled) is not bool or type(diagnostics_enabled) is not bool:
-            raise ValueError("enabled 与 diagnostics_enabled 必须为布尔值")
+        if any(type(flag) is not bool for flag in (enabled, dialogue_enabled, diagnostics_enabled)):
+            raise ValueError("enabled、dialogue_enabled 与 diagnostics_enabled 必须为布尔值")
         if type(cooldown) is not int or cooldown < 0 or cooldown > 3600:
             raise ValueError("conversation_cooldown_s 必须在 0 到 3600 之间")
         if not isinstance(timezone_name, str) or not timezone_name.strip():
@@ -78,6 +81,7 @@ class Main(star.Star):
             raise ValueError("timezone 不是有效的 IANA 时区名称") from exc
         return {
             "enabled": enabled,
+            "dialogue_enabled": dialogue_enabled,
             "diagnostics_enabled": diagnostics_enabled,
             "conversation_cooldown_s": cooldown,
             "timezone": local_timezone,
@@ -110,6 +114,8 @@ class Main(star.Star):
             self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
             return
         if await self._readonly.dispatch(event, context):
+            return
+        if not self._dialogue_enabled:
             return
 
         result = await select_dialogue(

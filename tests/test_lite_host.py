@@ -89,11 +89,12 @@ class LiteHostTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             set(schema),
             {
-                "enabled", "diagnostics_enabled", "conversation_cooldown_s", "timezone",
+                "enabled", "dialogue_enabled", "diagnostics_enabled", "conversation_cooldown_s", "timezone",
                 "readonly_scope", "readonly_retry_window_s",
             },
         )
         self.assertIs(type(self.host.config["enabled"]), bool)
+        self.assertIs(self.host.config["dialogue_enabled"], True)
         self.assertIs(type(self.host.config["diagnostics_enabled"]), bool)
         self.assertIs(type(self.host.config["conversation_cooldown_s"]), int)
         self.assertIs(type(self.host.config["timezone"]), str)
