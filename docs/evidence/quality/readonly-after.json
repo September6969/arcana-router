@@ -1,0 +1,71 @@
+{
+  "dataset_sha256": "6b864737a6312cd9c25cdcc6c46109877b80f315a2cb234bcb08e52608877b41",
+  "correct": {
+    "nikke.calendar": 6,
+    "nikke.pool": 6,
+    "nikke.help": 5,
+    "nikke.announcement": 6,
+    "nikke.guide": 6,
+    "nikke.raid": 6,
+    "nikke.solo_raid": 6,
+    "nikke.cdk_available": 6,
+    "nikke.wishlist": 6,
+    "nikke.favorite_board": 6,
+    "nikke.portal": 6,
+    "nikke.roster": 5,
+    "nikke.synchro": 6,
+    "nikke.me": 6,
+    "nikke.checkin_status": 6,
+    "nikke.growth": 6
+  },
+  "total_correct": 94,
+  "errors": [
+    [
+      "新人如何使用妮姬机器人",
+      [
+        "nikke.help",
+        []
+      ],
+      null
+    ],
+    [
+      "红莲:暗影练度怎么样",
+      [
+        "nikke.roster",
+        [
+          "红莲:暗影"
+        ]
+      ],
+      null
+    ]
+  ],
+  "false_accepts": [],
+  "daily_errors": [
+    [
+      "你这次做得出乎意料的棒",
+      "praise.reply",
+      null
+    ],
+    [
+      "我打算全力开始了",
+      "encouragement.start",
+      null
+    ],
+    [
+      "这次我会认真努力的",
+      "encouragement.start",
+      null
+    ],
+    [
+      "我现在累得快散架了",
+      "comfort.tired",
+      null
+    ],
+    [
+      "到这里先跟你告个别",
+      "farewell",
+      null
+    ]
+  ],
+  "warm_p95_ms": 2.0770999835804105
+}

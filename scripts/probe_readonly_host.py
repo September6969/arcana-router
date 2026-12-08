@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
+from unittest.mock import patch
 
 from astrbot.core import sp
 from astrbot.core.pipeline.context import PipelineContext
@@ -29,8 +30,7 @@ from arcana_router_lite.main import Main
 from arcana_router_lite.scripts.benchmark import _linux_cgroup_info, _linux_memory_info, _process_memory_info
 from arcana_router_lite.tests.route_probe.host_runner import create_local_event
 from astrbot_plugin_checkin_calendar.main import CheckinCalendarPlugin
-from astrbot_plugin_checkin_calendar.store import CalendarStore, MonthSnapshot
-from astrbot_plugin_nikke.adapters.astrbot.command_runtime import NikkeCommandRuntime
+from astrbot_plugin_checkin_calendar.store import MonthSnapshot
 from astrbot_plugin_nikke.features.calendar.application import CalendarApplication, CalendarScheduleSnapshot
 from astrbot_plugin_nikke.main import NikkePlugin
 
@@ -158,27 +158,29 @@ async def run(args):
                 data_quality="FIXTURE", last_updated_at=None, sync_warning="",
             )
 
-    class ObservedStore(CalendarStore):
-        def readonly_snapshot(self, *args, **kwargs):
-            counters["calendar"] += 1
-            return super().readonly_snapshot(*args, **kwargs)
+    host = Context.__new__(Context)
+    # 隔离验收保留真实处理器，跳过外部同步和定时推送。
+    with patch("astrbot_plugin_nikke.adapters.astrbot.runtime.AstrBotRuntimeAdapter.start"):
+        nikke = NikkePlugin(host, {"arcana_readonly": True})
+    # 数据目录属于隔离进程，使用固定日程快照。
+    nikke.services.calendar_application = ObservedSchedule(None)
+    calls = []
+    original_query = nikke._query_arcana_readonly
 
-    async def no_close():
-        pass
+    async def observed_query(message, capability, parameters):
+        calls.append((message, capability, parameters))
+        return await original_query(message, capability, parameters)
 
-    nikke = NikkePlugin.__new__(NikkePlugin)
-    nikke._arcana_readonly = True
-    nikke.handlers = SimpleNamespace(arena=None)
-    nikke.services = SimpleNamespace(calendar_application=ObservedSchedule(None))
-    nikke._command_runtime = NikkeCommandRuntime(adapters=None, handlers=nikke.handlers)
-    nikke.config = {}
+    nikke._query_arcana_readonly = observed_query
     calendar = CheckinCalendarPlugin.__new__(CheckinCalendarPlugin)
     calendar._arcana_readonly = True
     calendar._arcana_query_lock = asyncio.Lock()
-    calendar.timezone = ZoneInfo("Asia/Shanghai")
-    calendar.timezone_name = calendar.timezone.key
-    calendar.calendar_renderer = SimpleNamespace(close=no_close)
-    host = Context.__new__(Context)
+
+    def calendar_contract():
+        counters["calendar"] += 1
+        raise AssertionError("Router 不得访问月历服务")
+
+    calendar.get_arcana_readonly_v1 = calendar_contract
     settings = {
         "readonly_scope": "local-platform|local-bot|local-user|local-group",
         "readonly_retry_window_s": 10,
@@ -191,7 +193,7 @@ async def run(args):
     await asyncio.sleep(1.1)
     handler_names = {"on_message"} if args.bench else {"on_message", "preview"}
     arcana_handlers = [] if arcana is None else register(arcana, "arcana_router_lite", handler_names)[1]
-    _, nikke_handlers = register(nikke, "astrbot_plugin_nikke", {"nikke"})
+    nikke_meta, nikke_handlers = register(nikke, "astrbot_plugin_nikke", {"nikke"})
     calendar_meta, calendar_handlers = register(calendar, "astrbot_plugin_checkin_calendar", {"checkin"})
     from astrbot.core.star.star_handler import star_handlers_registry
     star_handlers_registry._handlers = nikke_handlers + calendar_handlers + arcana_handlers
@@ -283,36 +285,43 @@ async def run(args):
 
     with tempfile.TemporaryDirectory() as root:
         path = Path(root) / "calendar.sqlite3"
-        calendar.store = ObservedStore(path)
-        calendar.runtime = SimpleNamespace(
-            store=calendar.store, settings=SimpleNamespace(timezone=calendar.timezone),
-            now=lambda: datetime.now(calendar.timezone), close=no_close,
-        )
-        now = datetime.now(calendar.timezone)
-        actor = json.dumps(["local-platform", "local-bot", "local-user"], ensure_ascii=False)
-        calendar.store.change(actor, "fixture", "add", now)
-        before = hashlib.sha256(path.read_bytes()).hexdigest()
-        month = event("查我的打卡月历", "1")
-        status = event("查我的打卡状态", "2")
-        for message in (month, status):
+        from astrbot_plugin_checkin_calendar.config import PluginSettings
+        from astrbot_plugin_checkin_calendar.runtime import PluginRuntime
+        from PIL import Image
+
+        calendar.runtime = PluginRuntime(Path(root), PluginSettings.from_mapping({}))
+        identity = json.dumps(["local-platform", "local-bot", "local-user"], ensure_ascii=False)
+        now = calendar.runtime.now()
+        month = now.strftime("%Y-%m")
+        def total():
+            return calendar.runtime.store.month(identity, month).total
+
+        def database_snapshot():
+            with closing(sqlite3.connect(path)) as db:
+                return list(db.iterdump())
+
+        for tag, command, expected in [("101", "🦌", 1), ("102", "🦌 月历", 1), ("103", "🦌 撤销", 0)]:
+            before = database_snapshot()
+            message = event(command, tag)
+            sent = []
+            send = message.send
+            async def capture(chain):
+                sent.extend(chain.chain)
+                await send(chain)
+            message.send = capture
             await scheduler.execute(message)
-            assert len(message.outbound) == 1 and message.call_llm and message.is_stopped(), vars(message)
-        assert "当天 1 次" in status.outbound[0]
-        assert counters["calendar"] == 2
-        assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+            assert len(message.outbound) == 1 and total() == expected, (command, message.outbound)
+            paths = [item.file for item in sent if type(item).__name__ == "Image"]
+            assert len(paths) == 1, (command, sent)
+            with Image.open(str(paths[0]).removeprefix("file://")) as png:
+                assert png.format == "PNG"
+                png.verify()
+            if command == "🦌 月历":
+                assert database_snapshot() == before
+            assert not calls and counters["calendar"] == 0
         preview = event("/arcana试判 查询打卡状态", "12")
         await scheduler.execute(preview)
-        assert len(preview.outbound) == 1 and "checkin.query" in preview.outbound[0]
-        assert counters["calendar"] == 2 and hashlib.sha256(path.read_bytes()).hexdigest() == before
-        assert sorted(p.name for p in path.parent.iterdir()) == [path.name]
-        with closing(calendar.store._connect_readonly()) as connection:
-            try:
-                connection.execute("DELETE FROM entries")
-            except sqlite3.OperationalError as error:
-                assert error.sqlite_errorcode == sqlite3.SQLITE_READONLY
-            else:
-                raise AssertionError("只读连接接受了写入")
-
+        assert len(preview.outbound) == 1 and not calls
         a = event("/尼基日程 14 001", "3", failure=True)
         b = event("/尼基日程 14 001", "3")
         await asyncio.gather(scheduler.execute(a), scheduler.execute(b))
@@ -327,13 +336,46 @@ async def run(args):
         help_alias = event("/尼基帮助", "4")
         help_formal = event("/妮姬 帮助", "5")
         checkin_formal = event("🦌 帮助", "6")
+        prior = len(calls)
         for message in (help_alias, help_formal, checkin_formal):
             await scheduler.execute(message)
             assert len(message.outbound) == 1, vars(message)
+        assert calls[prior:] == [(help_alias, "nikke.help", ())]
         assert help_alias.outbound == help_formal.outbound
         group = event("查我的打卡状态", "7", group=True, mention=True)
         await scheduler.execute(group)
-        assert not group.outbound and counters["calendar"] == 2
+        assert not group.outbound and counters["calendar"] == 0
+        # 记录真实业务入口及其收到的身份，执行原处理函数。
+        seen_handlers = []
+        for attr in ("announcement", "guide", "raid", "solo_raid", "cdk", "calc_tools", "favorite_grid",
+                     "portal", "character", "profile", "account", "daily", "growth", "info_feeds"):
+            handler = getattr(nikke.handlers, attr)
+            original = handler.handle
+            async def observe(ctx, entry=attr, target=original):
+                seen_handlers.append((entry, ctx))
+                return await target(ctx)
+            handler.handle = observe
+        cases = [
+            ("卡池", "pool", (), "info_feeds"), ("公告", "announcement", (), "announcement"),
+            ("攻略", "guide", (), "guide"), ("联盟突袭", "raid", (), "raid"),
+            ("单人突袭 我的", "solo_raid", ("我的",), "solo_raid"),
+            ("兑换码", "cdk_available", (), "cdk"), ("愿望单", "wishlist", (), "calc_tools"),
+            ("本命榜", "favorite_board", (), "favorite_grid"), ("大厅", "portal", ("hall",), "portal"),
+            ("练度 红莲", "roster", ("红莲",), "character"), ("同步器", "synchro", (), "calc_tools"),
+            ("我的", "me", ("me",), "profile"), ("账号", "me", ("account",), "account"),
+            ("签到状态", "checkin_status", (), "daily"), ("养成历史", "growth", (), "growth"),
+        ]
+        for idx, (cmd, capability, parameters, entry) in enumerate(cases):
+            directed = capability in {"roster", "checkin_status", "me"}
+            message = event("/尼基" + cmd, str(200 + idx), group=directed, mention=directed)
+            count, handled = len(calls), len(seen_handlers)
+            await scheduler.execute(message)
+            assert calls[count:] == [(message, "nikke." + capability, parameters)], cmd
+            assert len(seen_handlers) == handled + 1, cmd
+            actual, ctx = seen_handlers[-1]
+            assert (actual, ctx.actor_id, ctx.conversation_id) == (entry, message.get_sender_id(), message.unified_msg_origin)
+            assert message.outbound and ctx.is_private_chat != directed, (cmd, message.outbound)
+        assert len({cap for _, cap, _ in calls}) == 16 and not counters["calendar"]
         if args.model_dir:
             for _ in range(50):
                 if arcana._semantic.status == "ready":
@@ -346,15 +388,36 @@ async def run(args):
             blocked = event("我累到感觉胸口发紧", "11")
             await scheduler.execute(blocked)
             assert not blocked.outbound
+        if args.model_dir:
+            for tag, query, cap, parameters, directed in [
+                ("330", "现在有什么卡池", "nikke.pool", (), False),
+                ("331", "查一下红莲：暗影的练度", "nikke.roster", ("红莲：暗影",), True),
+            ]:
+                message = event(query, tag, group=directed, mention=directed)
+                prior = len(calls)
+                await scheduler.execute(message)
+                assert calls[prior:] == [(message, cap, parameters)] and message.outbound, query
+        plain_group = event("现在有什么卡池", "332", group=True)
+        prior = len(calls)
+        await scheduler.execute(plain_group)
+        assert len(calls) == prior and not plain_group.outbound
+        nikke_meta.activated = False
+        assert not arcana._readonly.available_capabilities()
+        missing = event("/尼基帮助", "333")
+        await scheduler.execute(missing)
+        assert len(calls) == prior and not missing.outbound
+        nikke_meta.activated = True
+        assert len(arcana._readonly.available_capabilities()) == 16
         await calendar.terminate()
         calendar_meta.activated = False
         disabled = event("查我的打卡状态", "8")
         await scheduler.execute(disabled)
-        assert not disabled.outbound and counters["calendar"] == 2
+        assert not disabled.outbound and counters["calendar"] == 0
     await arcana.terminate()
+    await nikke.terminate()
     print(json.dumps({
-        "calendar_queries": counters["calendar"], "calendar_db_unchanged": True,
-        "readonly_delete_rejected": True, "schedule_query_count_under_duplicate": 1,
+        "calendar_queries": counters["calendar"], "calendar_query_db_unchanged": True, "verified_nikke_capabilities": 16,
+        "native_add_query_undo_png": True, "schedule_query_count_under_duplicate": 1,
         "send_attempts_under_duplicate": a.send_attempts + b.send_attempts,
         "positive_schedule_replies": len(schedule.outbound),
         "formal_nikke_help_and_calendar_help": True, "group_calendar_query_blocked": True,

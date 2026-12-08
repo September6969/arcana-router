@@ -15,11 +15,11 @@ else:
     from ..scripts.model_artifact import ArtifactError, Encoder, verify_index
 
 
-_SHORT_TEXT = re.compile(r"[\u3400-\u9fffA-Za-z0-9 ]{3,48}[。！!？?~～]?[ ]*")
+_SHORT_TEXT = re.compile(r"[\u3400-\u9fffA-Za-z0-9：:· ]{3,48}[。！!？?~～]?[ ]*")
 _UNSAFE_EXPRESSION = re.compile(
-    r"不|没|别|无须|无需|从未|未曾|假如|如果|或者|但是|不过|然后|同时|并且|"
+    r"不|(?<!有)没|别|无须|无需|从未|未曾|假如|如果|或者|但是|不过|然后|同时|并且|"
     r"为何|为什么|是什么意思|模板|故事|"
-    r"绑定(?![^，。]*?(?:了吗|状态))|解绑|续期|提交|清空|删除|撤销|订阅|取消|模拟|投票|九宫格|塔罗|抽卡|铸模|重置|打卡|批量|管理|指令|命令|"
+    r"绑定(?![^，。]*?(?:了吗|状态|情况|好了吗))|解绑|续期|提交|清空|删除|撤销|订阅|取消|模拟|投票|九宫格|塔罗|抽卡|铸模|重置|打卡|批量|管理|指令|命令|"
     r"洗词条|咨询|胸口|胸痛|晕倒|晕厥|昏倒|急救|服务器|系统|设备|电脑"
 )
 
@@ -76,19 +76,19 @@ _ADDITIONAL_ANCHORS = {
 
 _COMMAND_ANCHORS: dict[str, tuple[str, ...]] = {
     "cmd:nikke.calendar": (
-        "最近有什么活动", "看看近期的活动日程", "妮姬接下来有什么活动", "活动什么时候结束",
+        "最近有什么活动", "看看近期的活动日程", "妮姬接下来有什么活动", "活动什么时候结束", "活动安排表能在哪里找到", "翻一下活动日程",
     ),
     "cmd:nikke.pool": (
-        "现在是什么卡池", "卡池还有几天结束", "看看当前UP卡池和皮肤", "近期有哪些抽卡池子",
+        "现在是什么卡池", "卡池还有几天结束", "看看当前UP卡池和皮肤", "近期有哪些抽卡池子", "这一期招募池持续多长时间",
     ),
     "cmd:nikke.help": (
         "妮姬功能怎么用", "看看妮姬指令说明", "有哪些妮姬查询功能",
     ),
     "cmd:nikke.announcement": (
-        "最近有什么官方公告", "看看游戏更新公告", "今天发了什么新公告",
+        "最近有什么官方公告", "看看游戏更新公告", "今天发了什么新公告", "维护公告更新了哪些内容",
     ),
     "cmd:nikke.guide": (
-        "有什么游戏攻略", "看看妮姬攻略分类", "想找一下配队攻略",
+        "有什么游戏攻略", "看看妮姬攻略分类", "想找一下配队攻略", "查找竞技场攻略第二页", "推图攻略索引", "攻略目录有哪些分类",
     ),
     "cmd:nikke.raid": (
         "联盟突袭情况怎么样", "看看这期联盟突袭", "查一下公会突袭总览",
@@ -100,7 +100,7 @@ _COMMAND_ANCHORS: dict[str, tuple[str, ...]] = {
         "看看我的单人突袭编组", "查一下我自己的单人突袭五队",
     ),
     "cmd:nikke.cdk_available": (
-        "现在有什么可用兑换码", "最新的CDK有哪些", "还有能用的兑换码吗",
+        "现在有什么可用兑换码", "最新的CDK有哪些", "还有能用的兑换码吗", "本周礼包码一览",
     ),
     "cmd:nikke.wishlist": (
         "普通招募愿望单怎么选", "推荐一下愿望单角色", "帮我看看愿望单建议",
@@ -115,10 +115,10 @@ _COMMAND_ANCHORS: dict[str, tuple[str, ...]] = {
         "打开妮姬公共大厅", "给我公共功能大厅入口",
     ),
     "cmd:nikke.portal:workspace": (
-        "打开个人指挥官工作台", "进一下我的妮姬工作台",
+        "打开个人指挥官工作台", "进一下我的妮姬工作台", "在哪里进入个人工作台",
     ),
     "cmd:nikke.roster": (
-        "看看我的妮姬练度", "查一下角色练度排行", "我角色养得怎么样了", "查一下某个角色的练度",
+        "看看我的妮姬练度", "查一下角色练度排行", "我角色养得怎么样了", "查一下某个角色的练度", "白雪公主的练度怎样", "查看灰姑娘练度", "拉毗：小红帽的练度",
     ),
     "cmd:nikke.synchro": (
         "我同步器还能升几级", "同步器还要多久能升级", "测算一下同步器等级进度",
@@ -136,6 +136,38 @@ _COMMAND_ANCHORS: dict[str, tuple[str, ...]] = {
         "看看我的战力变化", "查一下最近的养成历史记录",
     ),
 }
+
+# 业务词只用于缩小相似度候选；多个业务同时出现时交回宿主。
+_COMMAND_CUES = {
+    "calendar": r"活动(?:日程|排期)|游戏活动",
+    "pool": r"卡池|招募池",
+    "help": r"妮姬.*(?:帮助|说明|功能|怎么用)",
+    "announcement": r"公告",
+    "guide": r"攻略",
+    "raid": r"(?:联盟|公会)突袭",
+    "solo_raid": r"单人突袭|个突|单突",
+    "cdk_available": r"兑换码|礼包码|CDK",
+    "wishlist": r"愿望单",
+    "favorite_board": r"本命(?:榜|排行|角色)",
+    "portal": r"大厅|工作台|官方新闻|妮姬新闻",
+    "roster": r"练度",
+    "synchro": r"同步器",
+    "me": r"账号|指挥官进度",
+    "checkin_status": r"签到",
+    "growth": r"战力(?:变化|涨)|养成(?:记录|历史)",
+}
+_COMMAND_CUES = {key: re.compile(value, re.I) for key, value in _COMMAND_CUES.items()}
+_NON_QUERY = re.compile(
+    r"打卡|月历|学校|公司|修桌|(?:(?:使用|输入|提交|激活|领取|兑换)(?:这个|一下|此)?(?:礼包码|兑换码|CDK))"
+    r"|(?:帮我|替我|给我)(?:妮姬|社区)?(?:签到|投|兑换)|帮.*投票|(?:去|立即|执行)签到"
+    r"|(?:顺便|以及|再帮我)|(?:^|[^有])没有",
+    re.I,
+)
+_ROSTER_NAME = re.compile(
+    r"^(?:(?:请|帮我|给我)?(?:查一下|查下|查查|查询|看看|看下|查|看))?"
+    r"([\u4e00-\u9fffA-Za-z0-9·：:]{1,16}?)(?:的)?练度"
+    r"(?:怎么样|如何|是多少|咋样|呢|多少)?[？?。]?$"
+)
 
 _NEGATIVE_ANCHORS = (
     "他起床之后就去学校了",
@@ -202,7 +234,12 @@ class SemanticMatch:
 
 def eligible_text(text: str) -> bool:
     """仅允许短单句日常表达或安全只读问句进入语义路径。"""
-    return _SHORT_TEXT.fullmatch(text) is not None and _UNSAFE_EXPRESSION.search(text) is None
+    if (not _SHORT_TEXT.fullmatch(text) or _UNSAFE_EXPRESSION.search(text)
+            or _NON_QUERY.search(text)):
+        return False
+    if "签到" in text:
+        return bool(re.search(r"妮姬|社区", text) and re.search(r"状态|情况|记录|了吗|过吗", text))
+    return True
 
 
 def resolve_semantic_command(intent: str, text: str) -> tuple[str, str, tuple[str, ...]] | None:
@@ -212,12 +249,27 @@ def resolve_semantic_command(intent: str, text: str) -> tuple[str, str, tuple[st
         return None
     capability, args = spec
     if capability == "nikke.roster":
-        # 仅当用户明确点出类似“查一下红莲练度”时提取角色名，模糊或泛指时走总览。
-        match = re.search(r"(?:查一下|看看|查|看)([\u4e00-\u9fffA-Za-z0-9·：:]{2,14}?)(?:的)?练度", text)
-        if match:
-            candidate = match[1].strip()
-            if candidate not in {"我的", "妮姬", "角色", "个人", "一下"}:
-                return "astrbot_plugin_nikke", capability, (candidate,)
+        match = _ROSTER_NAME.fullmatch(text)
+        if match and match[1] not in {"我", "我的", "我的妮姬", "角色", "个人", "我的角色", "一下"}:
+            args = (match[1],)
+    elif capability == "nikke.calendar":
+        days = re.search(r"(\d+)天", text)
+        page = re.search(r"第(\d+)页", text)
+        horizon = days[1] if days else "7" if "一周" in text else None
+        if (horizon and horizon not in {"7", "14", "30"}) or (page and not horizon):
+            return None
+        if horizon:
+            args = (horizon, page[1]) if page else (horizon,)
+    elif capability == "nikke.guide":
+        category = re.search(r"(竞技场|配队|推图|新人|新手)攻略", text)
+        page = re.search(r"第(\d+)页", text)
+        if page and not category:
+            return None
+        if category:
+            args = (category[1], page[1]) if page else (category[1],)
+    elif capability == "nikke.wishlist":
+        strategy = re.search(r"收集|均衡|养成", text)
+        args = (strategy[0],) if strategy else ()
     return "astrbot_plugin_nikke", capability, args
 
 
@@ -273,6 +325,19 @@ class IntentIndex:
         scores = self.scores(text)
         if not scores:
             return None
+        cues = [key for key, pattern in _COMMAND_CUES.items() if pattern.search(text)]
+        if len(cues) > 1:
+            return None
+        if cues:
+            family = "cmd:nikke." + cues[0]
+            candidates = {key: value for key, value in scores.items()
+                          if key and key.split(":", 2)[:2] == family.split(":")}
+            if candidates:
+                label = max(candidates, key=candidates.get)
+                score = candidates[label]
+                other = max(value for key, value in scores.items() if key != label)
+                if score >= 0.65 and score >= scores.get(None, -1.0) + 0.015:
+                    return SemanticMatch(label, score, score - other)
         ranked = sorted(scores.items(), key=lambda item: -item[1])
         intent, score = ranked[0]
         second = ranked[1][1] if len(ranked) > 1 else -1.0

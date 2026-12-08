@@ -3,6 +3,7 @@
 import asyncio
 import time
 import unittest
+from unittest.mock import AsyncMock, patch
 from types import SimpleNamespace
 
 from tests.host_stub import HostStub, StubEvent
@@ -142,6 +143,70 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
         help_replies = [r async for r in self.plugin.help(admin_event)]
         self.assertEqual(len(help_replies), 1)
         self.assertIn("同步器", help_replies[0].text)
+
+    async def test_reload_and_contract_validation(self):
+        self.expose("astrbot_plugin_nikke", {"nikke.help", "foreign.write"})
+        router = self.plugin._readonly
+        self.assertEqual(router.available_capabilities(), {"nikke.help"})
+        star = self.providers[0].star_cls
+        query = AsyncMock(return_value=None)
+        for value in [(True, frozenset({"nikke.help"}), query),
+                      (1, frozenset({"nikke.help"}), None), None]:
+            star.get_arcana_readonly_v1 = lambda: value
+            self.assertFalse(router.available_capabilities())
+        def broken():
+            raise RuntimeError
+        star.get_arcana_readonly_v1 = broken
+        self.assertFalse(router.available_capabilities())
+        star.get_arcana_readonly_v1 = lambda: (1, frozenset({"nikke.help"}), query)
+        self.providers.append(self.providers[0])
+        self.assertFalse(router.available_capabilities())
+        self.providers.pop()
+        event = ReadonlyEvent("/尼基帮助")
+        await self.run_handler(event)
+        query.assert_awaited_once_with(event, "nikke.help", ())
+        self.assertFalse(event.sent_results)
+        self.assertEqual(self.plugin._diagnostics.snapshot()["policy.PERMISSION_DENIED"], 1)
+
+    async def test_timeout_drains_and_partial_send_does_not_replay(self):
+        self.expose("astrbot_plugin_nikke", {"nikke.help"})
+        star = self.providers[0].star_cls
+        started = asyncio.Event()
+        async def delayed(*args):
+            started.set()
+            await asyncio.Event().wait()
+        star.get_arcana_readonly_v1 = lambda: (1, frozenset({"nikke.help"}), delayed)
+        module = type(self.plugin._readonly).__module__
+        with patch(module + "._QUERY_TIMEOUT_S", 0.03):
+            task = asyncio.create_task(self.run_handler(ReadonlyEvent("/尼基帮助")))
+            await asyncio.wait_for(started.wait(), 1)
+            await asyncio.wait_for(self.plugin._readonly.close(), 1)
+            await task
+        self.assertEqual(self.plugin._diagnostics.snapshot()["dispatch.READONLY_QUERY_TIMEOUT"], 1)
+
+    async def test_partial_image_send(self):
+        self.expose("astrbot_plugin_nikke", {"nikke.help"})
+        query = AsyncMock(return_value={"images": ["fixture.png"], "text": "文字"})
+        self.providers[0].star_cls.get_arcana_readonly_v1 = lambda: (1, frozenset({"nikke.help"}), query)
+        event = ReadonlyEvent("/尼基帮助")
+        event.image_result = lambda path: path
+        event.send = AsyncMock(side_effect=[None, OSError()])
+        await self.run_handler(event)
+        await self.run_handler(event)
+        self.assertEqual(event.send.await_count, 2)
+        self.assertEqual(query.await_count, 1)
+        self.assertEqual(self.plugin._diagnostics.snapshot()["dispatch.READONLY_SEND_FAILED"], 1)
+
+    async def test_scope_and_rule_skip_semantic(self):
+        self.expose("astrbot_plugin_nikke", {"nikke.help"})
+        model = SimpleNamespace(classify_detail=AsyncMock(return_value=None), close=AsyncMock())
+        self.plugin._semantic = model
+        for event in (ReadonlyEvent("/尼基帮助"), ReadonlyEvent("查询卡池", user_id="other"),
+                      ReadonlyEvent("查询卡池", private=False, group_id="group-1", targeted=False)):
+            await self.run_handler(event)
+        model.classify_detail.assert_not_awaited()
+        await self.run_handler(ReadonlyEvent("当前卡池有谁", message_id="16"))
+        model.classify_detail.assert_awaited_once()
 
     async def test_mismatch_and_formal_command_pass(self):
         self.expose("astrbot_plugin_nikke", {"nikke.help"}, version=2)

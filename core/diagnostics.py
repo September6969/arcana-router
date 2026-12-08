@@ -40,6 +40,8 @@ _REASON_CODES = frozenset(
         "DRY_RUN_ONLY",
         "EXECUTED",
         "EXECUTION_EXCEPTION",
+        "READONLY_QUERY_TIMEOUT",
+        "READONLY_SEND_FAILED",
         "INVALID_EXECUTOR_OUTCOME",
         "IDEMPOTENCY_STATE_LOST",
         "OTHER",

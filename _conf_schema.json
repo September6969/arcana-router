@@ -18,13 +18,13 @@
     "description": "对话灰度范围（平台 ID|机器人 ID|测试者 ID|群 ID）",
     "type": "string",
     "default": "",
-    "hint": "留空使用正常对话作用范围，填写时第四段留空仅允许指定私聊。"
+    "hint": "* 表示全量；留空使用正常对话作用范围，可通过对话开关关闭，填写时第四段留空仅允许指定私聊。"
   },
   "readonly_scope": {
     "description": "只读灰度范围（平台 ID|机器人 ID|测试者 ID|群 ID）",
     "type": "string",
     "default": "",
-    "hint": "第四段留空仅允许私聊。空字符串禁用只读灰度。"
+    "hint": "* 表示全量。第四段留空仅允许私聊。空字符串禁用只读灰度。"
   },
   "readonly_retry_window_s": {
     "description": "已验证的 OneBot 重投窗口（秒）",

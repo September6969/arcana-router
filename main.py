@@ -49,7 +49,9 @@ class Main(star.Star):
 
             self._semantic = SemanticRuntime(
                 Path(settings["semantic_model_dir"]), Path(settings["semantic_index_dir"]), self._persona,
-                report=logger.info,
+                report=lambda message: logger.info(
+                    "%s；当前 NIKKE 只读能力 %d 项", message, len(self._readonly.available_capabilities())
+                ),
             )
         self._terminated = False
 
@@ -158,7 +160,15 @@ class Main(star.Star):
         if context is None:
             self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
             return
+        if not context.targeted:
+            self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
+            return
         if await self._readonly.dispatch(event, context):
+            return
+        # 唤醒阶段可能剥掉斜杠，原生命令不能再次当作自然语言分类。
+        _, platform_text = self._readonly.original_message(event, context)
+        if (platform_text or event.get_message_str()).lstrip().startswith(("/", "／", "#", "🦌")):
+            self._diagnostics.record("route", "FORMAL_COMMAND")
             return
         dialogue_allowed = self._dialogue_enabled and (
             not self._dialogue_scope
@@ -189,7 +199,7 @@ class Main(star.Star):
             if self._semantic is None or not context.targeted:
                 self._diagnostics.record("route", result.decision.reason_code)
                 return
-        elif self._semantic is None or not context.targeted:
+        elif self._semantic is None or not self._readonly.scope_allows(context):
             return
 
         # 仅在规则未命中时编码一次，并在只读指令和日常对话之间共享语义结果。
@@ -310,7 +320,7 @@ class Main(star.Star):
         avail_text = f"{avail:.1f} MiB" if avail is not None else "不可用(非Linux/无cgroup)"
         capabilities = sorted(self._readonly.available_capabilities())
         readonly_text = "未开启" if not self._readonly._scope else ("*" if self._readonly._scope == ("*",) else "灰度")
-        dialogue_text = "关闭" if not self._dialogue_enabled else ("*" if not self._dialogue_scope or self._dialogue_scope == ("*",) else "灰度")
+        dialogue_text = "关闭" if not self._dialogue_enabled else ("默认范围" if not self._dialogue_scope else "*" if self._dialogue_scope == ("*",) else "灰度")
         lines = [
             "Arcana Router 状态",
             f"总开关：{self._enabled} | 对话：{dialogue_text} | 只读：{readonly_text}",

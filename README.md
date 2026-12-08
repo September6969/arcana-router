@@ -7,7 +7,7 @@
 将整个仓库作为 AstrBot 插件目录安装，保留 `main.py`、`metadata.yaml`、`_conf_schema.json` 和 `data/personas/arcana/seed.json`。插件不强制安装模型或业务依赖，只使用 AstrBot API 与 Python 标准库；开启离线语义时安装 `requirements-semantic.txt`。
 
 - `enabled` 控制 Arcana，`dialogue_enabled` 控制本地对话。
-- `dialogue_scope` 和 `readonly_scope` 支持 `*`（全量）、`平台|机器人|用户|群`（定向灰度，末段留空仅私聊）或留空（关闭）。
+- `dialogue_scope` 和 `readonly_scope` 支持 `*`（全量）、`平台|机器人|用户|群`（定向灰度，末段留空仅私聊）；对话范围留空沿用默认作用范围，由 `dialogue_enabled` 关闭；只读范围留空关闭查询。
 - `conversation_cooldown_s` 默认为 5 秒，`timezone` 默认为 UTC。
 
 插件处理私聊以及宿主标记为提及或唤醒的群聊。其他消息、原精确命令、歧义文本、否定/复杂句和 R2/R3 写入操作都会 PASS。

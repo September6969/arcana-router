@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import re
 import time
 from collections.abc import Mapping
@@ -34,6 +35,14 @@ _SIMPLE_PATTERNS: tuple[tuple[re.Pattern[str], str, tuple[str, ...]], ...] = (
     (re.compile(_PREFIX + r"签到[ \t]*状态"), "nikke.checkin_status", ()),
     (re.compile(_PREFIX + r"养成历史"), "nikke.growth", ()),
 )
+_CAPABILITIES = frozenset({
+    "nikke.calendar", "nikke.pool", "nikke.help", "nikke.announcement",
+    "nikke.guide", "nikke.raid", "nikke.solo_raid", "nikke.cdk_available",
+    "nikke.wishlist", "nikke.favorite_board", "nikke.portal", "nikke.roster",
+    "nikke.synchro", "nikke.me", "nikke.checkin_status", "nikke.growth",
+})
+_QUERY_TIMEOUT_S = 60
+_SEND_TIMEOUT_S = 30
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
@@ -95,42 +104,27 @@ class ReadonlyRouter:
             return False
         return context.scene == "private" or context.conversation == group
 
-    def _service(self, name, capability):
-        providers = [
-            metadata for metadata in self._host.get_all_stars()
-            if metadata.name == name and metadata.activated
-        ]
-        if len(providers) != 1:
-            return None
-        getter = getattr(providers[0].star_cls, "get_arcana_readonly_v1", None)
-        if not callable(getter):
-            return None
-        service = getter()
-        if (
-            type(service) is tuple and len(service) == 3 and type(service[0]) is int
-            and service[0] == 1 and type(service[1]) is frozenset
-            and capability in service[1] and callable(service[2])
-        ):
-            return service[2]
-        return None
+    def _service(self):
+        # 插件可热重载，每次读取当前唯一活跃实例。
+        try:
+            providers = [item for item in self._host.get_all_stars()
+                         if item.name == _NIKKE and item.activated]
+            if len(providers) == 1:
+                contract = providers[0].star_cls.get_arcana_readonly_v1()
+                if type(contract) is tuple and len(contract) == 3:
+                    version, capabilities, query = contract
+                    if (type(version) is int and version == 1 and type(capabilities) is frozenset
+                            and inspect.iscoroutinefunction(query)):
+                        return _CAPABILITIES.intersection(capabilities), query
+        except Exception:
+            self._diagnostics.record("policy", "READONLY_SERVICE_UNAVAILABLE")
+        return frozenset(), None
 
     def available_capabilities(self) -> frozenset[str]:
-        providers = [
-            metadata for metadata in self._host.get_all_stars()
-            if metadata.name == _NIKKE and metadata.activated
-        ]
-        if len(providers) != 1:
-            return frozenset()
-        getter = getattr(providers[0].star_cls, "get_arcana_readonly_v1", None)
-        if not callable(getter):
-            return frozenset()
-        service = getter()
-        if type(service) is tuple and len(service) == 3 and service[0] == 1 and type(service[1]) is frozenset:
-            return service[1]
-        return frozenset()
+        return self._service()[0]
 
     @staticmethod
-    def _onebot_message(event, context):
+    def original_message(event, context):
         # 宿主 timestamp 是收到消息的时间。重投门禁使用 OneBot 原始消息时间。
         raw = getattr(event.message_obj, "raw_message", None)
         if not isinstance(raw, Mapping) or raw.get("post_type") != "message":
@@ -183,16 +177,15 @@ class ReadonlyRouter:
     async def _dispatch(self, event, context, *, preset):
         if not self.scope_allows(context):
             return False
-        raw, text = self._onebot_message(event, context)
+        raw, text = self.original_message(event, context)
         if raw is None:
             return False
         match = preset if preset is not None else match_readonly(text, context.scene == "private")
         if match is None:
             return False
         name, capability, args = match
-        try:
-            call = self._service(name, capability)
-        except Exception:
+        capabilities, call = self._service()
+        if name != _NIKKE or capability not in capabilities:
             call = None
         if call is None:
             self._diagnostics.record("policy", "READONLY_SERVICE_UNAVAILABLE")
@@ -213,14 +206,22 @@ class ReadonlyRouter:
             return True
         outcome = "UNKNOWN"
         try:
-            reply = await call(event, capability, args)
+            try:
+                async with asyncio.timeout(_QUERY_TIMEOUT_S):
+                    reply = await call(event, capability, args)
+            except TimeoutError:
+                self._diagnostics.record("dispatch", "READONLY_QUERY_TIMEOUT")
+                return True
+            except Exception:
+                self._diagnostics.record("dispatch", "EXECUTION_EXCEPTION")
+                return True
             if isinstance(reply, str) and reply:
-                async with asyncio.timeout(15):
+                async with asyncio.timeout(_SEND_TIMEOUT_S):
                     await event.send(event.plain_result(reply))
                 outcome = "OK"
                 self._diagnostics.record("dispatch", "EXECUTED")
             elif isinstance(reply, Mapping) and (reply.get("images") or reply.get("text")):
-                async with asyncio.timeout(15):
+                async with asyncio.timeout(_SEND_TIMEOUT_S):
                     for image in reply.get("images") or ():
                         await event.send(event.image_result(image))
                     if reply.get("text"):
@@ -231,7 +232,7 @@ class ReadonlyRouter:
                 outcome = "DENIED"
                 self._diagnostics.record("policy", "PERMISSION_DENIED")
         except Exception:
-            self._diagnostics.record("dispatch", "EXECUTION_EXCEPTION")
+            self._diagnostics.record("dispatch", "READONLY_SEND_FAILED")
         finally:
             await self._store.finish(reservation, outcome)
         return True
