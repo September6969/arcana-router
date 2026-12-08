@@ -44,3 +44,12 @@
 - 未创建 `semantic/`、模式配置或 `tests/test_semantic.py`；`python -m unittest -v tests.test_semantic` 未运行，因为没有接入语义运行时。不能将缺失路径记为通过。
 - Arcana 维持 Lite 默认；模型与索引只做 S02 的离线工件验收，不启用语义路由。
 - 要继续 S03，需提供能真实读取 `MemAvailable` 与 cgroup v1/v2 的 Linux 环境，并在目标 2 vCPU / 2 GiB 限额下完成卡片列出的完整运行与资源验收。
+
+## S05：2H2G 基准与共载对照 — QUARANTINED
+
+- 开卡回退 SHA：`03c926abbec9672632f8e4f40ccc697b24891e10`；开发分支 `arcana/luna-run`。
+- 本机环境：Windows 11 (`Windows-11-10.0.26100-SP0`)、Python 3.14.10、24 个逻辑处理器；目标 `/sys/fs/cgroup` 与 Linux `MemAvailable` 不存在。
+- 已保留本机 Lite smoke 工具、原始 1000 条样本结果和复现说明：`scripts/benchmark.py`、`docs/evidence/bench/`。规定命令 `python scripts/benchmark.py --mode lite --samples 1000` 最终退出码 0；首轮脚本因误读 `DispatchReceipt` 字段退出码 1，修复后同命令通过，未修改业务断言，`strikes=0`。
+- 本机替身测得暖态 P50/P95/P99 为 0.1185/0.1304/0.1980 ms；1000/1000 正例回复，32/32 burst 回复。测试进程 RSS 暖态前后为 35,098,624/37,707,776 bytes。替身、解释器与合成状态均在进程值内，不能当作插件增量。
+- **未验证**：真实 Linux 2 vCPU / 2 GiB、MemAvailable/cgroup 峰值、AstrBot/NapCat/业务插件共载、AstrBot 基线进程树、真实 VPS 与 QQ 端到端。Windows 替身耗时不能证明目标 P95；RSS 无 AstrBot 同负载基线，不能比较 ≤30 MiB 门槛。
+- 按 S05 DoD 的限额能力未验证分支隔离；保留复现工件，不把本机 smoke 标成 2H2G 通过。继续条件是提供真实受限 Linux 宿主，并可在同一负载下记录 AstrBot 基线、插件共载与 cgroup 数据。
