@@ -13,7 +13,7 @@ from ..core.idempotency import IdempotencyKey, IdempotencyStore
 _NIKKE = "astrbot_plugin_nikke"
 _CALENDAR = "astrbot_plugin_checkin_calendar"
 _SCHEDULE = re.compile(r"[／/]尼基[ \t]*日程(?:[ \t]+(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
-_MONTH = re.compile(r"查我的打卡月历(?:[ \t]+((?!0000|9999)[0-9]{4}-(?:0[1-9]|1[0-2])))?")
+_MONTH = re.compile(r"(?:查我的打卡月历|查询打卡月历)(?:[ \t]+((?!0000|9999)[0-9]{4}-(?:0[1-9]|1[0-2])))?")
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
@@ -24,7 +24,7 @@ def _match(text, private):
     if match and (match[2] is None or int(match[2]) > 0):
         return _NIKKE, "nikke.calendar", tuple(value for value in match.groups() if value is not None)
     if private:
-        if text == "查我的打卡状态":
+        if text in {"查我的打卡状态", "查询打卡状态"}:
             return _CALENDAR, "checkin.query", ("status",)
         match = _MONTH.fullmatch(text)
         if match:

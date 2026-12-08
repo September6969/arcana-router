@@ -82,6 +82,14 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
         await self.run_handler(good)
         self.assertEqual(self.calls, [("checkin.query", ("month", "2026-12"))])
         self.assertEqual(len(good.sent_results), 1)
+        status = ReadonlyEvent("查询打卡状态", message_id="8")
+        month = ReadonlyEvent("查询打卡月历 2026-12", message_id="9")
+        for event in (status, month):
+            await self.run_handler(event)
+            self.assertEqual(len(event.sent_results), 1)
+        self.assertEqual(self.calls[1:], [
+            ("checkin.query", ("status",)), ("checkin.query", ("month", "2026-12")),
+        ])
         stale = ReadonlyEvent("查我的打卡状态", message_id="10")
         stale.message_obj.raw_message["time"] -= 100
         events = (
@@ -91,13 +99,15 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
             ReadonlyEvent("查我的打卡状态", message_id="13", private=False, group_id="group-1", targeted=True),
             ReadonlyEvent("查我的打卡状态", message_id="14", segments=[{"type": "reply"}]),
             ReadonlyEvent("🦌 状态", message_id="15"),
+            ReadonlyEvent("查询他人的打卡状态", message_id="16"),
+            ReadonlyEvent("查询打卡状态", message_id="17", private=False, group_id="group-1", targeted=True),
         )
         for event in events:
             with self.subTest(event=event.message_obj.message_id):
                 await self.run_handler(event)
                 self.assertFalse(event.stopped)
                 self.assertFalse(event.sent_results)
-        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.calls), 3)
 
     async def test_mismatch_and_formal_command_pass(self):
         self.expose("astrbot_plugin_nikke", {"nikke.help"}, version=2)
