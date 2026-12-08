@@ -1,0 +1,22 @@
+{
+  "fixture_only": true,
+  "samples": [
+    {
+      "phase": "fresh_browser",
+      "duration_ms": 3574.89,
+      "bytes": 40027,
+      "dimensions": [720, 849]
+    },
+    {
+      "phase": "reused_browser",
+      "duration_ms": 1157.87,
+      "bytes": 40027,
+      "dimensions": [720, 849]
+    }
+  ],
+  "host_available_before_mib": 643.31,
+  "shared_astrbot_cap_mib": 1024.0,
+  "shared_astrbot_before_mib": 473.02,
+  "shared_astrbot_observed_peak_mib": 838.56,
+  "shared_astrbot_after_mib": 579.62
+}

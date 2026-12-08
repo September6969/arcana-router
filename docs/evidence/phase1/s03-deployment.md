@@ -17,4 +17,5 @@
 - 2026-12-08 09:26（服务器时间）换包并冷重载 AstrBot。NapCat 未重启，09:26:30 恢复 OneBot 连接。线上目录仅开启原单账号私聊的只读和对话范围，语义模式为 `auto`。生产 AstrBot 进程已映射已部署的 ONNX Runtime 本地组件。普通群聊未启用 Arcana 对话。
 - 生产阶段沿用只读归属与幂等保护。语义只选择日常对话候选。QQ 客户端上重载后的真实只读、语义和旧打卡三项验收仍待测。
 - 09:36 发布管理员试判和启动日志补丁。最终 Linux [宿主探针](host-final.json) 增加了试判零业务调用观测。线上日志于 09:36:30 确认语义模型已加载，09:36:31 确认 OneBot 重连。之后管理面板 HTTP 200，打卡数据库 `quick_check` 为 `ok`，AstrBot 占用约 376.3 MiB。
+- 09:39 在仍运行 NIKKE、Calendar 与 Arcana 的正式 AstrBot 容器中，使用线上 CalendarRenderer、Chromium、月历模板和临时样本完成了 [真实月历出图](../bench/s05-serv-calendar-render.json)。冷浏览器 3.575 秒，复用浏览器 1.158 秒，两张 PNG 均通过校验。共享 AstrBot cgroup 抽样峰值 838.56 MiB，配额 1024 MiB。此样本测的是生产容器共载下的渲染阶段，QQ 图片交付、业务网络和禁用 Arcana 的同负载对照仍待测。
 - 服务端暂存目录 `/opt/nikke-bot/deploy-staging/arcana-semantic.A6Th0tN2` 保存现网换包前的插件和设置。放入该目录的 `release.py rollback` 可恢复之前的 Lite 灰度版本及配置，打卡数据库保留。先前的跨插件代码回滚独立留在只读暂存目录。
