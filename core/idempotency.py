@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from core.contracts import DispatchStatus
+from .contracts import DispatchStatus
 
 
 ReservationStatus = Literal[
@@ -115,8 +115,6 @@ class IdempotencyStore:
         """在任何业务 await 前占槽；未知键、重投窗口或旧事件均失败关闭。"""
         if key is None or not key.is_complete:
             return Reservation("UNSAFE_KEY", "UNSAFE_IDEMPOTENCY_KEY")
-        if not fresh_event_proven:
-            return Reservation("EVENT_NOT_PROVEN_NEW", "EVENT_NOT_PROVEN_NEW")
         if not self.automation_ready:
             return Reservation("WINDOW_UNVERIFIED", "RETRY_WINDOW_UNVERIFIED")
 
@@ -130,6 +128,8 @@ class IdempotencyStore:
                 if existing.state == "UNKNOWN":
                     return Reservation("UNKNOWN_RESULT", "UNKNOWN_RESULT")
                 return Reservation("DUPLICATE_COMPLETED", "DUPLICATE_COMPLETED")
+            if not fresh_event_proven:
+                return Reservation("EVENT_NOT_PROVEN_NEW", "EVENT_NOT_PROVEN_NEW")
             if len(self._entries) >= self.capacity:
                 return Reservation("CAPACITY_FULL", "IDEMPOTENCY_CAPACITY_FULL")
 

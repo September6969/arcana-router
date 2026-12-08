@@ -1,4 +1,4 @@
-"""AstrBot 入口：在本地完成 Lite 对话路由，不调用模型或业务插件。"""
+"""AstrBot 入口，提供 Lite 对话和显式配置的只读灰度路由。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from astrbot.api import star
 from astrbot.api.event import AstrMessageEvent, filter
 
+from .adapters.readonly import ReadonlyRouter
 from .core.diagnostics import AggregateDiagnostics
 from .dialogue.schema import load_persona
 from .dialogue.selector import DialogueContext, select_dialogue
@@ -33,6 +34,9 @@ class Main(star.Star):
         self._persona = load_persona(_PERSONA_PATH)
         self._state = DialogueStateStore(capacity=_STATE_CAPACITY, ttl_s=_STATE_TTL_S)
         self._diagnostics = AggregateDiagnostics()
+        self._readonly = ReadonlyRouter(
+            context, self._diagnostics, settings["readonly_scope"], settings["readonly_retry_window_s"],
+        )
         self._terminated = False
 
     @staticmethod
@@ -44,6 +48,8 @@ class Main(star.Star):
             "diagnostics_enabled",
             "conversation_cooldown_s",
             "timezone",
+            "readonly_scope",
+            "readonly_retry_window_s",
         }
         unknown = raw.keys() - allowed
         if unknown:
@@ -53,6 +59,13 @@ class Main(star.Star):
         diagnostics_enabled = raw.get("diagnostics_enabled", True)
         cooldown = raw.get("conversation_cooldown_s", 5)
         timezone_name = raw.get("timezone", "UTC")
+        scope_text = raw.get("readonly_scope", "")
+        window = raw.get("readonly_retry_window_s", 0)
+        if not isinstance(scope_text, str) or type(window) is not int or not 0 <= window <= 3600:
+            raise ValueError("只读灰度范围或重投窗口无效")
+        scope = tuple(scope_text.split("|")) if scope_text else ()
+        if scope and (len(scope) != 4 or not all(scope[:3])):
+            raise ValueError("只读灰度范围须为 平台|机器人|测试者|群")
         if type(enabled) is not bool or type(diagnostics_enabled) is not bool:
             raise ValueError("enabled 与 diagnostics_enabled 必须为布尔值")
         if type(cooldown) is not int or cooldown < 0 or cooldown > 3600:
@@ -68,6 +81,8 @@ class Main(star.Star):
             "diagnostics_enabled": diagnostics_enabled,
             "conversation_cooldown_s": cooldown,
             "timezone": local_timezone,
+            "readonly_scope": scope,
+            "readonly_retry_window_s": window,
         }
 
     async def initialize(self) -> None:
@@ -77,6 +92,7 @@ class Main(star.Star):
     async def terminate(self) -> None:
         """卸载时清空短期状态，避免重载后沿用旧会话冷却。"""
         self._terminated = True
+        await self._readonly.close()
         self._state = DialogueStateStore(capacity=_STATE_CAPACITY, ttl_s=_STATE_TTL_S)
         self._diagnostics = AggregateDiagnostics()
 
@@ -92,6 +108,8 @@ class Main(star.Star):
         context = self._context_for(event)
         if context is None:
             self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
+            return
+        if await self._readonly.dispatch(event, context):
             return
 
         result = await select_dialogue(

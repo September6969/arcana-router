@@ -1,0 +1,223 @@
+"""在隔离的 AstrBot 进程中复验跨插件查询，不连接平台。"""
+
+import asyncio
+import hashlib
+import inspect
+import json
+import sqlite3
+import tempfile
+import time
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+from astrbot.core import sp
+from astrbot.core.pipeline.context import PipelineContext
+from astrbot.core.pipeline.process_stage.stage import ProcessStage
+from astrbot.core.pipeline.process_stage.method.star_request import StarRequestSubStage
+from astrbot.core.pipeline.respond.stage import RespondStage
+from astrbot.core.pipeline.scheduler import PipelineScheduler
+from astrbot.core.pipeline.waking_check.stage import WakingCheckStage
+from astrbot.core.star.context import Context
+from astrbot.core.star.star import StarMetadata, star_map, star_registry
+
+from arcana_router_lite.main import Main
+from arcana_router_lite.tests.route_probe.host_runner import create_local_event
+from astrbot_plugin_checkin_calendar.main import CheckinCalendarPlugin
+from astrbot_plugin_checkin_calendar.store import CalendarStore
+from astrbot_plugin_nikke.adapters.astrbot.command_runtime import NikkeCommandRuntime
+from astrbot_plugin_nikke.features.calendar.application import CalendarApplication, CalendarScheduleSnapshot
+from astrbot_plugin_nikke.main import NikkePlugin
+
+
+def register(plugin, name, handler_names):
+    from astrbot.core.star.star_handler import star_handlers_registry
+
+    module = type(plugin).__module__
+    metadata = StarMetadata(name=name, star_cls=plugin, star_cls_type=type(plugin))
+    star_map[module] = metadata
+    star_registry.append(metadata)
+    selected = []
+    for handler in star_handlers_registry._handlers:
+        if handler.handler_module_path == module and handler.handler_name in handler_names:
+            handler.handler = getattr(plugin, handler.handler_name)
+            selected.append(handler)
+    assert len(selected) == len(handler_names), (name, handler_names, selected)
+    return metadata, selected
+
+
+async def run():
+    config = {
+        "wake_prefix": ["/"],
+        "admins_id": [],
+        "plugin_set": ["arcana_router_lite", "astrbot_plugin_nikke", "astrbot_plugin_checkin_calendar"],
+        "disable_builtin_commands": False,
+        "provider_settings": {"enable": True, "prompt_prefix": "", "identifier": "probe", "wake_prefix": ""},
+        "platform_settings": {
+            "no_permission_reply": True, "friend_message_needs_wake_prefix": False,
+            "ignore_bot_self_message": False, "ignore_at_all": False, "unique_session": False,
+            "reply_with_mention": False, "reply_with_quote": False,
+            "segmented_reply": {
+                "enable": False, "only_llm_result": False, "interval": "1,2",
+                "interval_method": "random", "log_base": 2.0,
+            },
+        },
+    }
+    context_args = {"astrbot_config": config, "plugin_manager": None, "astrbot_config_id": "readonly-probe"}
+    if "db_helper" in inspect.signature(PipelineContext).parameters:
+        context_args["db_helper"] = None
+    context = PipelineContext(**context_args)
+    waking = WakingCheckStage()
+    await waking.initialize(context)
+    recorder = getattr(waking, "_umo_auto_name_recorder", None)
+    if recorder is not None:
+        recorder.schedule = lambda _event: None
+    process = ProcessStage()
+    process.ctx = context
+    process.config = config
+    process.plugin_manager = None
+    process.star_request_sub_stage = StarRequestSubStage()
+    await process.star_request_sub_stage.initialize(context)
+    counters = {"llm": 0, "calendar": 0, "nikke_schedule": 0}
+
+    class LocalLLM:
+        async def process(self, _event):
+            counters["llm"] += 1
+            if False:
+                yield None
+
+    process.agent_sub_stage = LocalLLM()
+    respond = RespondStage()
+    await respond.initialize(context)
+    scheduler = PipelineScheduler(context)
+    scheduler.stages = [waking, process, respond]
+
+    class ObservedSchedule(CalendarApplication):
+        def query_schedule(self, horizon):
+            counters["nikke_schedule"] += 1
+            return CalendarScheduleSnapshot(
+                context=SimpleNamespace(
+                    now=datetime.now(timezone.utc), events=(), freshness="FRESH",
+                    coverage="COMPLETE", source_health={},
+                ),
+                horizon_days=int(horizon or 7), has_snapshot=True, activity_count=0,
+                data_quality="FIXTURE", last_updated_at=None, sync_warning="",
+            )
+
+    class ObservedStore(CalendarStore):
+        def readonly_snapshot(self, *args, **kwargs):
+            counters["calendar"] += 1
+            return super().readonly_snapshot(*args, **kwargs)
+
+    async def no_close():
+        pass
+
+    nikke = NikkePlugin.__new__(NikkePlugin)
+    nikke._arcana_readonly = True
+    nikke.handlers = SimpleNamespace(arena=None)
+    nikke.services = SimpleNamespace(calendar_application=ObservedSchedule(None))
+    nikke._command_runtime = NikkeCommandRuntime(adapters=None, handlers=nikke.handlers)
+    nikke.config = {}
+    calendar = CheckinCalendarPlugin.__new__(CheckinCalendarPlugin)
+    calendar._arcana_readonly = True
+    calendar._arcana_query_lock = asyncio.Lock()
+    calendar.timezone = ZoneInfo("Asia/Shanghai")
+    calendar.timezone_name = calendar.timezone.key
+    calendar.calendar_renderer = SimpleNamespace(close=no_close)
+    host = Context.__new__(Context)
+    arcana = Main(host, {
+        "readonly_scope": "local-platform|local-bot|local-user|local-group",
+        "readonly_retry_window_s": 10,
+    })
+    await arcana.initialize()
+    await asyncio.sleep(1.1)
+    _, arcana_handlers = register(arcana, "arcana_router_lite", {"on_message"})
+    _, nikke_handlers = register(nikke, "astrbot_plugin_nikke", {"nikke"})
+    calendar_meta, calendar_handlers = register(calendar, "astrbot_plugin_checkin_calendar", {"checkin"})
+    from astrbot.core.star.star_handler import star_handlers_registry
+    star_handlers_registry._handlers = nikke_handlers + calendar_handlers + arcana_handlers
+    star_handlers_registry.star_handlers_map = {
+        handler.handler_full_name: handler for handler in star_handlers_registry._handlers
+    }
+
+    async def empty_session(**_kwargs):
+        return {}
+
+    sp.get_async = empty_session
+
+    def event(text, tag, *, group=False, mention=False, failure=False):
+        message = create_local_event(
+            text, scene="group" if group else "private", message_id=tag,
+            mention=mention, send_unknown=failure,
+        )
+        message.message_obj.raw_message = {
+            "post_type": "message", "time": int(time.time()), "message_id": tag,
+            "message": [{"type": "text", "data": {"text": text}}],
+        }
+        return message
+
+    with tempfile.TemporaryDirectory() as root:
+        path = Path(root) / "calendar.sqlite3"
+        calendar.store = ObservedStore(path)
+        now = datetime.now(calendar.timezone)
+        actor = json.dumps(["local-platform", "local-bot", "local-user"], ensure_ascii=False)
+        calendar.store.change(actor, "fixture", "add", now)
+        before = hashlib.sha256(path.read_bytes()).hexdigest()
+        month = event("查我的打卡月历", "1")
+        status = event("查我的打卡状态", "2")
+        for message in (month, status):
+            await scheduler.execute(message)
+            assert len(message.outbound) == 1 and message.call_llm and message.is_stopped(), vars(message)
+        assert "当天 1 次" in status.outbound[0]
+        assert counters["calendar"] == 2
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+        assert sorted(p.name for p in path.parent.iterdir()) == [path.name]
+        with closing(calendar.store._connect_readonly()) as connection:
+            try:
+                connection.execute("DELETE FROM entries")
+            except sqlite3.OperationalError as error:
+                assert error.sqlite_errorcode == sqlite3.SQLITE_READONLY
+            else:
+                raise AssertionError("只读连接接受了写入")
+
+        a = event("/尼基日程 14 001", "3", failure=True)
+        b = event("/尼基日程 14 001", "3")
+        await asyncio.gather(scheduler.execute(a), scheduler.execute(b))
+        assert a.send_attempts + b.send_attempts == 1 and counters["nikke_schedule"] == 1, (
+            a.send_attempts, b.send_attempts, counters, arcana._diagnostics.snapshot(),
+        )
+        assert a.call_llm and b.call_llm and counters["llm"] == 0
+        schedule = event("/尼基日程 14 001", "9")
+        await scheduler.execute(schedule)
+        assert len(schedule.outbound) == 1 and "未来 14 天" in schedule.outbound[0]
+        assert schedule.call_llm and counters["nikke_schedule"] == 2 and counters["llm"] == 0
+        help_alias = event("/尼基帮助", "4")
+        help_formal = event("/妮姬 帮助", "5")
+        checkin_formal = event("🦌 帮助", "6")
+        for message in (help_alias, help_formal, checkin_formal):
+            await scheduler.execute(message)
+            assert len(message.outbound) == 1, vars(message)
+        assert help_alias.outbound == help_formal.outbound
+        group = event("查我的打卡状态", "7", group=True, mention=True)
+        await scheduler.execute(group)
+        assert not group.outbound and counters["calendar"] == 2
+        await calendar.terminate()
+        calendar_meta.activated = False
+        disabled = event("查我的打卡状态", "8")
+        await scheduler.execute(disabled)
+        assert not disabled.outbound and counters["calendar"] == 2
+    await arcana.terminate()
+    print(json.dumps({
+        "calendar_queries": counters["calendar"], "calendar_db_unchanged": True,
+        "readonly_delete_rejected": True, "schedule_query_count_under_duplicate": 1,
+        "send_attempts_under_duplicate": a.send_attempts + b.send_attempts,
+        "positive_schedule_replies": len(schedule.outbound),
+        "formal_nikke_help_and_calendar_help": True, "group_calendar_query_blocked": True,
+        "unloaded_provider_blocked": True, "test_transport": "local_spy",
+    }))
+
+
+if __name__ == "__main__":
+    asyncio.run(run())

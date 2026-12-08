@@ -88,12 +88,17 @@ class LiteHostTests(unittest.IsolatedAsyncioTestCase):
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.assertEqual(
             set(schema),
-            {"enabled", "diagnostics_enabled", "conversation_cooldown_s", "timezone"},
+            {
+                "enabled", "diagnostics_enabled", "conversation_cooldown_s", "timezone",
+                "readonly_scope", "readonly_retry_window_s",
+            },
         )
         self.assertIs(type(self.host.config["enabled"]), bool)
         self.assertIs(type(self.host.config["diagnostics_enabled"]), bool)
         self.assertIs(type(self.host.config["conversation_cooldown_s"]), int)
         self.assertIs(type(self.host.config["timezone"]), str)
+        self.assertEqual(self.host.config["readonly_scope"], "")
+        self.assertEqual(self.host.config["readonly_retry_window_s"], 0)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 name: arcana_router_lite
 display_name: Arcana Router Lite
-desc: 仅使用本地规则与对话语料的轻量路由插件。
+desc: 提供本地对话与可选跨插件只读查询的轻量路由插件。
 author: September
 version: 0.1.0
-astrbot_version: ">=4.28,<5"
+astrbot_version: ">=4.27.5,<5"

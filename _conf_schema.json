@@ -1,4 +1,16 @@
 {
+  "readonly_scope": {
+    "description": "只读灰度范围（平台 ID|机器人 ID|测试者 ID|群 ID）",
+    "type": "string",
+    "default": "",
+    "hint": "第四段留空仅允许私聊。空字符串禁用只读灰度。"
+  },
+  "readonly_retry_window_s": {
+    "description": "已验证的 OneBot 重投窗口（秒）",
+    "type": "int",
+    "default": 0,
+    "hint": "仅在已有重投窗口证据时设置，0 禁用自动读取。"
+  },
   "enabled": {
     "description": "是否启用本地对话路由",
     "type": "bool",
