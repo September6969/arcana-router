@@ -29,7 +29,7 @@ from arcana_router_lite.main import Main
 from arcana_router_lite.scripts.benchmark import _linux_cgroup_info, _linux_memory_info, _process_memory_info
 from arcana_router_lite.tests.route_probe.host_runner import create_local_event
 from astrbot_plugin_checkin_calendar.main import CheckinCalendarPlugin
-from astrbot_plugin_checkin_calendar.store import CalendarStore
+from astrbot_plugin_checkin_calendar.store import CalendarStore, MonthSnapshot
 from astrbot_plugin_nikke.adapters.astrbot.command_runtime import NikkeCommandRuntime
 from astrbot_plugin_nikke.features.calendar.application import CalendarApplication, CalendarScheduleSnapshot
 from astrbot_plugin_nikke.main import NikkePlugin
@@ -49,6 +49,55 @@ def register(plugin, name, handler_names):
             selected.append(handler)
     assert len(selected) == len(handler_names), (name, handler_names, selected)
     return metadata, selected
+
+
+def process_tree():
+    processes = []
+    for status in Path("/proc").glob("[0-9]*/status"):
+        try:
+            fields = dict(row.split(":", 1) for row in status.read_text(encoding="utf-8").splitlines() if ":" in row)
+            processes.append({
+                "pid": int(status.parent.name), "ppid": int(fields["PPid"].strip()),
+                "name": fields["Name"].strip(), "rss_kib": int(fields.get("VmRSS", "0").split()[0]),
+            })
+        except (OSError, UnicodeError, ValueError, KeyError):
+            continue
+    return sorted(processes, key=lambda row: row["pid"])
+
+
+class CalendarBenchmark:
+    """以同一份真实月历模板提供两次离线截图负载。"""
+
+    def __init__(self, output):
+        from astrbot_plugin_checkin_calendar.presentation import payload
+        from astrbot_plugin_checkin_calendar.rendering import CalendarRenderer
+
+        now = datetime(2026, 12, 8, tzinfo=ZoneInfo("Asia/Shanghai")).date()
+        snapshot = MonthSnapshot("2026-12", {1: 2, 4: 1, 7: 3}, 6, 3)
+        self._data = payload(snapshot, "渲染验收", now, "Asia/Shanghai")
+        plugin_root = Path(inspect.getfile(CheckinCalendarPlugin)).parent
+        self._template = (plugin_root / "templates/calendar.html").read_text(encoding="utf-8")
+        self._renderer = CalendarRenderer(output)
+        self.results = []
+
+    async def run(self):
+        from PIL import Image
+
+        started = time.perf_counter()
+        path = Path(await asyncio.wait_for(
+            self._renderer.render(self._template, self._data, {"compact_png": True}), timeout=30,
+        ))
+        with Image.open(path) as image:
+            assert image.format == "PNG" and image.width >= 600 and image.height >= 300
+            dimensions = list(image.size)
+            image.verify()
+        self.results.append({
+            "duration_ms": (time.perf_counter() - started) * 1000, "bytes": path.stat().st_size,
+            "dimensions": dimensions, "process_tree": process_tree(),
+        })
+
+    async def close(self):
+        await self._renderer.close()
 
 
 async def run(args):
@@ -185,20 +234,42 @@ async def run(args):
             arcana_handlers[0].handler = measured
         pipeline = []
         replies = 0
-        for n in range(args.samples + 20):
-            message = event("早安" if n % 4 == 0 else "随便说一句用于基准", str(n))
-            message.message_obj.sender.user_id = f"bench-{n}"
-            message.session_id = f"bench-{n}"
-            start = time.perf_counter_ns()
-            await scheduler.execute(message)
-            if n >= 20:
-                pipeline.append(time.perf_counter_ns() - start)
-                replies += len(message.outbound)
+        renders = []
+        with tempfile.TemporaryDirectory(prefix="arcana-host-bench-") as temporary:
+            browser = CalendarBenchmark(temporary) if args.render else None
+            rendering = None
+            try:
+                for n in range(args.samples + 20):
+                    if browser is not None and n in (20, 20 + args.samples // 2):
+                        if rendering is not None:
+                            await rendering
+                        rendering = asyncio.create_task(browser.run())
+                    message = event("早安" if n % 4 == 0 else "随便说一句用于基准", str(n))
+                    message.message_obj.sender.user_id = f"bench-{n}"
+                    message.session_id = f"bench-{n}"
+                    start = time.perf_counter_ns()
+                    await scheduler.execute(message)
+                    if n >= 20:
+                        pipeline.append(time.perf_counter_ns() - start)
+                        replies += len(message.outbound)
+                    if browser is not None:
+                        await asyncio.sleep(0.003)
+                if rendering is not None:
+                    await rendering
+                    renders = browser.results
+                    assert len(renders) == 2
+                snapshot = _process_memory_info()
+                tree = process_tree()
+            finally:
+                if rendering is not None and not rendering.done():
+                    rendering.cancel()
+                    await asyncio.gather(rendering, return_exceptions=True)
+                if browser is not None:
+                    await browser.close()
         if arcana is not None:
             assert len(handler_times) == args.samples + 20
         expected = sum(n % 4 == 0 for n in range(20, args.samples + 20))
         assert replies == (expected if arcana is not None else 0), (replies, expected)
-        snapshot = _process_memory_info()
         if arcana is not None:
             await arcana.terminate()
         latency = lambda values: (sorted(values)[math.ceil(len(values) * 0.95) - 1] / 1e6) if values else None
@@ -206,6 +277,7 @@ async def run(args):
             "mode": args.bench, "samples": len(pipeline), "replies": replies,
             "pipeline_p95_ms": latency(pipeline), "arcana_handler_p95_ms": latency(handler_times[20:]),
             "process": snapshot, "cgroup": _linux_cgroup_info(), "physical": _linux_memory_info(),
+            "calendar_renders": renders, "process_tree": tree,
         }))
         return
 
@@ -296,9 +368,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bench", choices=("baseline", "lite"))
     parser.add_argument("--samples", type=int, default=1000)
+    parser.add_argument("--render", action="store_true", help="共载两次真实月历渲染。")
     parser.add_argument("--model-dir")
     parser.add_argument("--index-dir")
     arguments = parser.parse_args()
     if bool(arguments.model_dir) != bool(arguments.index_dir) or arguments.samples < 1:
         parser.error("模型和索引路径须同时提供，且样本数必须为正")
+    if arguments.render and (not arguments.bench or arguments.samples < 2):
+        parser.error("渲染对照需要至少两条短消息的宿主基准")
     asyncio.run(run(arguments))
