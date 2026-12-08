@@ -78,7 +78,7 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_nikke_expanded_readonly_and_unsafe_events(self):
         self.expose("astrbot_plugin_nikke", {
-            "nikke.pool", "nikke.announcement", "nikke.guide", "nikke.raid",
+            "nikke.calendar", "nikke.pool", "nikke.announcement", "nikke.guide", "nikke.raid",
             "nikke.solo_raid", "nikke.cdk_available", "nikke.wishlist",
             "nikke.favorite_board", "nikke.portal", "nikke.roster",
             "nikke.synchro", "nikke.me", "nikke.checkin_status", "nikke.growth",
@@ -98,6 +98,11 @@ class ReadonlyHostTests(unittest.IsolatedAsyncioTestCase):
             ("/尼基我的", "19", True, ("nikke.me", ("me",))),
             ("/尼基签到状态", "20", True, ("nikke.checkin_status", ())),
             ("/尼基养成历史", "21", True, ("nikke.growth", ())),
+            ("/妮姬日程14", "22", True, ("nikke.calendar", ("14",))),
+            ("/妮姬练度红莲", "23", True, ("nikke.roster", ("红莲",))),
+            ("/nikke卡池皮肤", "24", False, ("nikke.pool", ("皮肤",))),
+            ("#妮姬我的", "25", True, ("nikke.me", ("me",))),
+            ("/妮姬同步器可升", "26", False, ("nikke.synchro", ("可升",))),
         ]
         for text, mid, group, expected in cases:
             event = ReadonlyEvent(

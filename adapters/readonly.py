@@ -11,53 +11,55 @@ from ..core.idempotency import IdempotencyKey, IdempotencyStore
 
 
 _NIKKE = "astrbot_plugin_nikke"
-_PREFIX = r"[／/]尼基[ \t]*"
-_SCHEDULE = re.compile(_PREFIX + r"日程(?:[ \t]+(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
-_POOL = re.compile(_PREFIX + r"卡池(?:[ \t]+(卡池|活动|皮肤|突袭))?")
-_GUIDE = re.compile(_PREFIX + r"攻略(?:[ \t]+([^\s]+)(?:[ \t]+([0-9]{1,6}))?)?")
-_SOLO_RAID = re.compile(_PREFIX + r"单人突袭(?:[ \t]+(赛季|我的))?")
-_WISHLIST = re.compile(_PREFIX + r"愿望单(?:[ \t]+(收集|均衡|养成))?")
-_ROSTER = re.compile(_PREFIX + r"(?:查询[ \t]+)?练度(?:[ \t]+(.+))?")
-_SYNCHRO = re.compile(_PREFIX + r"同步器(?:[ \t]+(可升))?")
+# 尼基别名允许有/无空格；正式前缀 妮姬/nikke 仅在“忘记加空格”时接管，带空格的正式命令仍交回原插件。
+_PREFIX = r"(?:[／/#]尼基[ \t]*|[／/#](?:[Nn][Ii][Kk][Kk][Ee]|妮姬)(?![ \t]))"
+_SCHEDULE = re.compile(_PREFIX + r"日程(?:[ \t]*(7|14|30)(?:[ \t]+([0-9]{1,6}))?)?")
+_POOL = re.compile(_PREFIX + r"卡池(?:[ \t]*(卡池|活动|皮肤|突袭))?")
+_GUIDE = re.compile(_PREFIX + r"攻略(?:[ \t]*([^\s0-9]+)(?:[ \t]+([0-9]{1,6}))?)?")
+_SOLO_RAID = re.compile(_PREFIX + r"单人突袭(?:[ \t]*(赛季|我的))?")
+_WISHLIST = re.compile(_PREFIX + r"愿望单(?:[ \t]*(收集|均衡|养成))?")
+_ROSTER = re.compile(_PREFIX + r"(?:查询[ \t]*)?练度(?:[ \t]*(.+))?")
+_SYNCHRO = re.compile(_PREFIX + r"同步器(?:[ \t]*(可升))?")
+_SIMPLE_PATTERNS: tuple[tuple[re.Pattern[str], str, tuple[str, ...]], ...] = (
+    (re.compile(_PREFIX + r"帮助"), "nikke.help", ()),
+    (re.compile(_PREFIX + r"公告"), "nikke.announcement", ()),
+    (re.compile(_PREFIX + r"(?:联盟)?突袭"), "nikke.raid", ()),
+    (re.compile(_PREFIX + r"(?:(?:可用)?兑换[ \t]*码|可用兑换码|兑换[ \t]+可用)"), "nikke.cdk_available", ()),
+    (re.compile(_PREFIX + r"本命榜"), "nikke.favorite_board", ()),
+    (re.compile(_PREFIX + r"新闻"), "nikke.portal", ("news",)),
+    (re.compile(_PREFIX + r"大厅"), "nikke.portal", ("hall",)),
+    (re.compile(_PREFIX + r"工作台"), "nikke.portal", ("workspace",)),
+    (re.compile(_PREFIX + r"我的"), "nikke.me", ("me",)),
+    (re.compile(_PREFIX + r"账号"), "nikke.me", ("account",)),
+    (re.compile(_PREFIX + r"签到[ \t]*状态"), "nikke.checkin_status", ()),
+    (re.compile(_PREFIX + r"养成历史"), "nikke.growth", ()),
+)
 _DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
 def match_readonly(text: str, private: bool = True):
-    """匹配明确的白名单 NIKKE 只读容错指令。"""
+    """匹配明确的白名单 NIKKE 只读容错指令（含漏写空格的常规前缀）。"""
     del private
     cleaned = text.strip()
-    if cleaned in {"/尼基帮助", "／尼基帮助", "/尼基 帮助", "／尼基 帮助"}:
-        return _NIKKE, "nikke.help", ()
+    for pattern, capability, args in _SIMPLE_PATTERNS:
+        if pattern.fullmatch(cleaned):
+            return _NIKKE, capability, args
     match = _SCHEDULE.fullmatch(cleaned)
     if match and (match[2] is None or int(match[2]) > 0):
         return _NIKKE, "nikke.calendar", tuple(value for value in match.groups() if value is not None)
     match = _POOL.fullmatch(cleaned)
     if match:
         return _NIKKE, "nikke.pool", (match[1],) if match[1] else ()
-    if cleaned in {"/尼基公告", "／尼基公告", "/尼基 公告", "／尼基 公告"}:
-        return _NIKKE, "nikke.announcement", ()
     match = _GUIDE.fullmatch(cleaned)
     if match and (match[2] is None or int(match[2]) > 0):
         args = tuple(value for value in match.groups() if value is not None)
         return _NIKKE, "nikke.guide", args
-    if cleaned in {"/尼基突袭", "／尼基突袭", "/尼基 突袭", "／尼基 突袭", "/尼基联盟突袭", "／尼基联盟突袭", "/尼基 联盟突袭", "／尼基 联盟突袭"}:
-        return _NIKKE, "nikke.raid", ()
     match = _SOLO_RAID.fullmatch(cleaned)
     if match:
         return _NIKKE, "nikke.solo_raid", (match[1],) if match[1] else ("赛季",)
-    if cleaned in {"/尼基兑换码", "／尼基兑换码", "/尼基 兑换码", "／尼基 兑换码", "/尼基可用兑换码", "／尼基可用兑换码", "/尼基 兑换 可用", "／尼基 兑换 可用"}:
-        return _NIKKE, "nikke.cdk_available", ()
     match = _WISHLIST.fullmatch(cleaned)
     if match:
         return _NIKKE, "nikke.wishlist", (match[1],) if match[1] else ()
-    if cleaned in {"/尼基本命榜", "／尼基本命榜", "/尼基 本命榜", "／尼基 本命榜"}:
-        return _NIKKE, "nikke.favorite_board", ()
-    if cleaned in {"/尼基新闻", "／尼基新闻", "/尼基 新闻", "／尼基 新闻"}:
-        return _NIKKE, "nikke.portal", ("news",)
-    if cleaned in {"/尼基大厅", "／尼基大厅", "/尼基 大厅", "／尼基 大厅"}:
-        return _NIKKE, "nikke.portal", ("hall",)
-    if cleaned in {"/尼基工作台", "／尼基工作台", "/尼基 工作台", "／尼基 工作台"}:
-        return _NIKKE, "nikke.portal", ("workspace",)
     match = _ROSTER.fullmatch(cleaned)
     if match:
         name = match[1].strip() if match[1] else ""
@@ -65,14 +67,6 @@ def match_readonly(text: str, private: bool = True):
     match = _SYNCHRO.fullmatch(cleaned)
     if match:
         return _NIKKE, "nikke.synchro", (match[1],) if match[1] else ()
-    if cleaned in {"/尼基我的", "／尼基我的", "/尼基 我的", "／尼基 我的"}:
-        return _NIKKE, "nikke.me", ("me",)
-    if cleaned in {"/尼基账号", "／尼基账号", "/尼基 账号", "／尼基 账号"}:
-        return _NIKKE, "nikke.me", ("account",)
-    if cleaned in {"/尼基签到状态", "／尼基签到状态", "/尼基 签到状态", "／尼基 签到状态", "/尼基 签到 状态", "／尼基 签到 状态"}:
-        return _NIKKE, "nikke.checkin_status", ()
-    if cleaned in {"/尼基养成历史", "／尼基养成历史", "/尼基 养成历史", "／尼基 养成历史"}:
-        return _NIKKE, "nikke.growth", ()
     return None
 
 

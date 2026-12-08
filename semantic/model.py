@@ -213,7 +213,7 @@ def resolve_semantic_command(intent: str, text: str) -> tuple[str, str, tuple[st
     capability, args = spec
     if capability == "nikke.roster":
         # 仅当用户明确点出类似“查一下红莲练度”时提取角色名，模糊或泛指时走总览。
-        match = re.search(r"(?:查一下|看看|查|看)([\u4e00-\u9fffA-Za-z0-9·]{2,10}?)(?:的)?练度", text)
+        match = re.search(r"(?:查一下|看看|查|看)([\u4e00-\u9fffA-Za-z0-9·：:]{2,14}?)(?:的)?练度", text)
         if match:
             candidate = match[1].strip()
             if candidate not in {"我的", "妮姬", "角色", "个人", "一下"}:
