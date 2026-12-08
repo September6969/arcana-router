@@ -42,10 +42,13 @@ class Main(star.Star):
         )
         self._semantic = None
         if settings["semantic_mode"] == "auto":
+            from astrbot.api import logger
+
             from .semantic.runtime import SemanticRuntime
 
             self._semantic = SemanticRuntime(
                 Path(settings["semantic_model_dir"]), Path(settings["semantic_index_dir"]), self._persona,
+                report=logger.info,
             )
         self._terminated = False
 

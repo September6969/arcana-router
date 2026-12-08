@@ -27,10 +27,12 @@ class SemanticRuntime:
         available: Callable[[], float | None] = effective_available_mib,
         clock: Callable[[], float] = time.monotonic,
         load: Callable[..., IntentIndex] = IntentIndex,
+        report: Callable[[str], None] = _LOGGER.info,
     ):
         self._build = lambda: load(model_dir, index_dir, persona)
         self._available = available
         self._clock = clock
+        self._report = report
         self._resources: float | None = None
         self._check_after = 0.0
         self._resume_since: float | None = None
@@ -118,7 +120,7 @@ class SemanticRuntime:
                         self._index = await asyncio.to_thread(self._build)
                         if self._closed or not self._may_accept(force=True):
                             continue
-                        _LOGGER.info("Arcana 离线语义模型已加载")
+                        self._report("Arcana 离线语义模型已加载")
                     if not text or reply.cancelled():
                         continue
                     result = await asyncio.to_thread(self._index.classify, text)
