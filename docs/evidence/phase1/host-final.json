@@ -1,0 +1,14 @@
+{
+  "calendar_queries": 2,
+  "calendar_db_unchanged": true,
+  "readonly_delete_rejected": true,
+  "schedule_query_count_under_duplicate": 1,
+  "send_attempts_under_duplicate": 1,
+  "positive_schedule_replies": 1,
+  "formal_nikke_help_and_calendar_help": true,
+  "group_calendar_query_blocked": true,
+  "unloaded_provider_blocked": true,
+  "test_transport": "local_spy",
+  "admin_preview_without_business_calls": true,
+  "semantic_positive_and_guard": true
+}

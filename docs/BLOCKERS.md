@@ -2,7 +2,7 @@
 
 ## 独立分支复审
 
-后续实施记录见 [只读宿主集成](evidence/readonly-host.md)。下文保留原始隔离依据。S01 已有目标方窄接口候选，解除仍需现有 Bot 的 QQ 端到端验收与真实重投窗口证据。S03 与 S05 仍需有效 2 vCPU / 2 GiB 及相应实测，语义与性能工作排在宿主验收之后。
+后续实施记录见 [只读宿主集成](evidence/readonly-host.md) 和 [语义与部署](evidence/phase1/s03-deployment.md)。下文保留原始隔离依据。S01 已进入生产私聊灰度，真实 QQ 端到端与平台重投仍待测。S03 已通过实际 Linux 2 vCPU / 2 GiB cgroup 实验并启用私聊语义。S05 已完成相同配额下的真实 AstrBot 分发阶段对照，真实 QQ 与业务网络、出图共载的同负载验收仍待测。
 
 ## S01：打卡只读查询集成 — QUARANTINED
 

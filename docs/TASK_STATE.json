@@ -17,10 +17,10 @@
     "P08": {"status": "DONE", "strikes": 0, "commit": "7a268155d05ca0bd49530e692861bb6b1bb29cd9"},
     "P09": {"status": "DONE", "strikes": 0, "commit": "a0604d6099fd727f0f82d5d9aded7e06ca881bdc"},
     "P10": {"status": "DONE", "strikes": 0, "commit": "0ba9007d5f2010a00671a595795c2c8b4bc2ce18"},
-    "S01": {"status": "QUARANTINED", "strikes": 0, "commit": "2bac8c33c994b90081f709d933ff9af5160c996e"},
+    "S01": {"status": "IN_PROGRESS", "strikes": 0, "commit": "2bac8c33c994b90081f709d933ff9af5160c996e"},
     "S02": {"status": "DONE", "strikes": 0, "commit": "75c325a3de30bc8a81dcd8e9266a6007cff9f3ea"},
     "S03": {"status": "DONE", "strikes": 0, "commit": "23561ec457dd5f2aad390d241211539698d0868d"},
     "S04": {"status": "DONE", "strikes": 0, "commit": "1f006f7bf5473d12e250b02c082392fafb758275"},
-    "S05": {"status": "QUARANTINED", "strikes": 0, "commit": null}
+    "S05": {"status": "IN_PROGRESS", "strikes": 0, "commit": null}
   }
 }
