@@ -9,6 +9,7 @@ import time
 from collections.abc import Mapping
 
 from ..core.idempotency import IdempotencyKey, IdempotencyStore
+from ..routing.readonly import ReadonlyMessage, ReadonlyService, dispatch_readonly
 
 
 _NIKKE = "astrbot_plugin_nikke"
@@ -43,7 +44,6 @@ _CAPABILITIES = frozenset({
 })
 _QUERY_TIMEOUT_S = 60
 _SEND_TIMEOUT_S = 30
-_DUPLICATE = {"DUPLICATE_IN_PROGRESS", "DUPLICATE_COMPLETED", "UNKNOWN_RESULT"}
 
 
 def match_readonly(text: str, private: bool = True):
@@ -183,59 +183,34 @@ class ReadonlyRouter:
         match = preset if preset is not None else match_readonly(text, context.scene == "private")
         if match is None:
             return False
-        name, capability, args = match
-        capabilities, call = self._service()
-        if name != _NIKKE or capability not in capabilities:
-            call = None
-        if call is None:
-            self._diagnostics.record("policy", "READONLY_SERVICE_UNAVAILABLE")
-        timestamp = raw.get("time")
-        fresh = (
-            call is not None and type(timestamp) is int
-            and timestamp >= self._accept_after
-            and 0 <= int(time.time()) - timestamp <= self._store.retry_window_s
+        def discover() -> ReadonlyService | None:
+            capabilities, query = self._service()
+            if query is None:
+                return None
+            return ReadonlyService(
+                _NIKKE, capabilities, lambda capability, args: query(event, capability, args),
+            )
+
+        def claim() -> None:
+            event.should_call_llm(True)
+            event.stop_event()
+
+        message = ReadonlyMessage(
+            discover=discover,
+            timestamp=lambda: raw.get("time"),
+            key=lambda: IdempotencyKey.from_values(
+                context.platform, context.bot, context.conversation, context.message_id,
+            ),
+            claim=claim,
+            send_text=lambda value: event.send(event.plain_result(value)),
+            send_image=lambda value: event.send(event.image_result(value)),
         )
-        key = IdempotencyKey.from_values(context.platform, context.bot, context.conversation, context.message_id)
-        reservation = await self._store.reserve(key, fresh_event_proven=fresh)
-        self._diagnostics.record("idempotency", reservation.reason_code)
-        if not reservation.reserved and reservation.status not in _DUPLICATE:
-            return False
-        event.should_call_llm(True)
-        event.stop_event()
-        if not reservation.reserved:
-            return True
-        outcome = "UNKNOWN"
-        try:
-            try:
-                async with asyncio.timeout(_QUERY_TIMEOUT_S):
-                    reply = await call(event, capability, args)
-            except TimeoutError:
-                self._diagnostics.record("dispatch", "READONLY_QUERY_TIMEOUT")
-                return True
-            except Exception:
-                self._diagnostics.record("dispatch", "EXECUTION_EXCEPTION")
-                return True
-            if isinstance(reply, str) and reply:
-                async with asyncio.timeout(_SEND_TIMEOUT_S):
-                    await event.send(event.plain_result(reply))
-                outcome = "OK"
-                self._diagnostics.record("dispatch", "EXECUTED")
-            elif isinstance(reply, Mapping) and (reply.get("images") or reply.get("text")):
-                async with asyncio.timeout(_SEND_TIMEOUT_S):
-                    for image in reply.get("images") or ():
-                        await event.send(event.image_result(image))
-                    if reply.get("text"):
-                        await event.send(event.plain_result(reply["text"]))
-                outcome = "OK"
-                self._diagnostics.record("dispatch", "EXECUTED")
-            elif reply is None:
-                outcome = "DENIED"
-                self._diagnostics.record("policy", "PERMISSION_DENIED")
-        except Exception:
-            self._diagnostics.record("dispatch", "READONLY_SEND_FAILED")
-        finally:
-            await self._store.finish(reservation, outcome)
-        return True
+        return await dispatch_readonly(
+            match, message, store=self._store, accept_after=lambda: self._accept_after,
+            now=lambda: time.time(), query_budget=lambda: asyncio.timeout(_QUERY_TIMEOUT_S),
+            send_budget=lambda: asyncio.timeout(_SEND_TIMEOUT_S),
+            record=lambda dimension, reason: self._diagnostics.record(dimension, reason),
+        )
 
     async def close(self):
         self._closing = True
