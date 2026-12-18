@@ -47,21 +47,38 @@ def _read_integer(path: Path) -> int | None:
     return parsed if parsed >= 0 else None
 
 
+def _cgroup_report(
+    *,
+    source: str | None = None,
+    memory_available: bool = False,
+    cpu_available: bool = False,
+    memory_limit: int | None = None,
+    memory_current: int | None = None,
+    memory_peak: int | None = None,
+    cpu_limit: float | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """统一各平台的证据格式；控制器可见不代表存在有限配额。"""
+    return {
+        "available": memory_available or cpu_available,
+        "source": source,
+        "memory_controller_available": memory_available,
+        "cpu_controller_available": cpu_available,
+        "memory_limit_bytes": memory_limit,
+        "memory_current_bytes": memory_current,
+        "memory_peak_bytes": memory_peak,
+        "cpu_limit_cores": cpu_limit,
+        "target_2h2g_verified": (
+            memory_limit == _TARGET_MEMORY_BYTES and cpu_limit is not None and math.isclose(cpu_limit, 2.0)
+        ),
+        "reason": reason,
+    }
+
+
 def _linux_cgroup_info() -> dict[str, Any]:
     """只读当前 Linux cgroup 可见的限额、用量与峰值。"""
     if platform.system() != "Linux":
-        return {
-            "available": False,
-            "source": None,
-            "memory_controller_available": False,
-            "cpu_controller_available": False,
-            "memory_limit_bytes": None,
-            "memory_current_bytes": None,
-            "memory_peak_bytes": None,
-            "cpu_limit_cores": None,
-            "target_2h2g_verified": False,
-            "reason": "非 Linux 平台；没有读取 Linux cgroup。",
-        }
+        return _cgroup_report(reason="非 Linux 平台；没有读取 Linux cgroup。")
 
     v2_root = _linux_cgroup_directory("unified")
     v2_memory = v2_root / "memory.max"
@@ -83,20 +100,11 @@ def _linux_cgroup_info() -> dict[str, Any]:
         except (OSError, UnicodeError, ValueError):
             pass
         memory_available = v2_memory.is_file()
-        return {
-            "available": memory_available or cpu_available,
-            "source": "cgroup_v2",
-            "memory_controller_available": memory_available,
-            "cpu_controller_available": cpu_available,
-            "memory_limit_bytes": memory_limit,
-            "memory_current_bytes": memory_current,
-            "memory_peak_bytes": memory_peak,
-            "cpu_limit_cores": cpu_limit,
-            "target_2h2g_verified": (
-                memory_limit == _TARGET_MEMORY_BYTES and cpu_limit is not None and math.isclose(cpu_limit, 2.0)
-            ),
-            "reason": None,
-        }
+        return _cgroup_report(
+            source="cgroup_v2", memory_available=memory_available, cpu_available=cpu_available,
+            memory_limit=memory_limit, memory_current=memory_current, memory_peak=memory_peak,
+            cpu_limit=cpu_limit,
+        )
 
     v1_memory_dir = _linux_cgroup_directory("memory")
     v1_cpu_dir = _linux_cgroup_directory("cpu")
@@ -113,33 +121,13 @@ def _linux_cgroup_info() -> dict[str, Any]:
         cpu_limit = quota / period if quota is not None and period else None
         memory_available = v1_memory.is_file()
         cpu_available = v1_cpu_quota.is_file() and v1_cpu_period.is_file()
-        return {
-            "available": memory_available or cpu_available,
-            "source": "cgroup_v1",
-            "memory_controller_available": memory_available,
-            "cpu_controller_available": cpu_available,
-            "memory_limit_bytes": memory_limit,
-            "memory_current_bytes": memory_current,
-            "memory_peak_bytes": memory_peak,
-            "cpu_limit_cores": cpu_limit,
-            "target_2h2g_verified": (
-                memory_limit == _TARGET_MEMORY_BYTES and cpu_limit is not None and math.isclose(cpu_limit, 2.0)
-            ),
-            "reason": None,
-        }
+        return _cgroup_report(
+            source="cgroup_v1", memory_available=memory_available, cpu_available=cpu_available,
+            memory_limit=memory_limit, memory_current=memory_current, memory_peak=memory_peak,
+            cpu_limit=cpu_limit,
+        )
 
-    return {
-        "available": False,
-        "source": None,
-        "memory_controller_available": False,
-        "cpu_controller_available": False,
-        "memory_limit_bytes": None,
-        "memory_current_bytes": None,
-        "memory_peak_bytes": None,
-        "cpu_limit_cores": None,
-        "target_2h2g_verified": False,
-        "reason": "Linux cgroup v1/v2 文件未发现。",
-    }
+    return _cgroup_report(reason="Linux cgroup v1/v2 文件未发现。")
 
 
 def _process_memory_info() -> dict[str, int | None]:
