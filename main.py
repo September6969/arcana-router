@@ -16,6 +16,7 @@ from .core.linux_resources import effective_available_mib
 from .dialogue.schema import load_persona
 from .dialogue.selector import DialogueContext, preview_intent, select_dialogue
 from .dialogue.state import DialogueStateStore
+from .routing.inbound import InboundMessage, InboundRuntime, route_inbound
 
 
 _PERSONA_PATH = Path(__file__).resolve().parent / "data" / "personas" / "arcana" / "seed.json"
@@ -149,101 +150,39 @@ class Main(star.Star):
 
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def on_message(self, event: AstrMessageEvent):
-        """把明确的简单互动交给纯本地选择器。"""
-        if self._terminated:
-            return
-        if not self._enabled:
-            self._diagnostics.record("policy", "FEATURE_DISABLED")
-            return
-
-        context = self._context_for(event)
-        if context is None:
-            self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
-            return
-        if not context.targeted:
-            self._diagnostics.record("route", "EVENT_NOT_ELIGIBLE")
-            return
-        if await self._readonly.dispatch(event, context):
-            return
-        # 唤醒阶段可能剥掉斜杠，原生命令不能再次当作自然语言分类。
-        _, platform_text = self._readonly.original_message(event, context)
-        if (platform_text or event.get_message_str()).lstrip().startswith(("/", "／", "#", "🦌")):
-            self._diagnostics.record("route", "FORMAL_COMMAND")
-            return
-        dialogue_allowed = self._dialogue_enabled and (
-            not self._dialogue_scope
-            or self._dialogue_scope == ("*",)
-            or (
-                (context.platform, context.bot, context.user_id) == self._dialogue_scope[:3]
-                and (context.scene == "private" or context.conversation == self._dialogue_scope[3])
-            )
+        """将宿主事件接入入站路由，并交给 AstrBot 发送本地对话。"""
+        message = InboundMessage(
+            context=lambda: self._context_for(event),
+            text=lambda: event.get_message_str(),
+            original_text=lambda context: self._readonly.original_message(event, context)[1],
+            dispatch_readonly=lambda context: self._readonly.dispatch(event, context),
+            dispatch_match=lambda context, match: self._readonly.dispatch_match(event, context, match),
+            suppress_model=lambda: event.should_call_llm(True),
         )
-        if dialogue_allowed:
-            result = await select_dialogue(
-                event.get_message_str(),
-                self._persona,
-                context,
-                self._state,
-                local_timezone=self._timezone,
-                conversation_cooldown_s=self._conversation_cooldown_s,
-            )
-            if self._terminated:
-                return
-            if result.state_status == "DUPLICATE_MESSAGE":
-                event.should_call_llm(True)
-            if result.decision.kind == "DIALOGUE" and result.reply is not None:
-                self._diagnostics.record("route", result.decision.reason_code)
-                event.should_call_llm(True)
-                yield event.plain_result(str(result.reply["text"]))
-                return
-            if self._semantic is None or not context.targeted:
-                self._diagnostics.record("route", result.decision.reason_code)
-                return
-        elif self._semantic is None or not self._readonly.scope_allows(context):
-            return
+        runtime = InboundRuntime(
+            terminated=lambda: self._terminated,
+            enabled=lambda: self._enabled,
+            dialogue_settings=lambda: (self._dialogue_enabled, self._dialogue_scope),
+            readonly_scope_allows=lambda context: self._readonly.scope_allows(context),
+            select_dialogue=self._select_inbound_dialogue,
+            semantic_available=lambda: self._semantic is not None,
+            classify_detail=lambda text: self._semantic.classify_detail(text),
+            record=lambda dimension, reason: self._diagnostics.record(dimension, reason),
+        )
+        reply = await route_inbound(message, runtime)
+        if reply is not None:
+            yield event.plain_result(reply)
 
-        # 仅在规则未命中时编码一次，并在只读指令和日常对话之间共享语义结果。
-        raw_text = event.get_message_str().strip()
-        match = await self._semantic.classify_detail(raw_text)
-        if self._terminated or match is None:
-            if dialogue_allowed:
-                self._diagnostics.record("route", "PASS")
-            return
-        if match.intent.startswith("cmd:"):
-            from .semantic.model import resolve_semantic_command
-
-            resolved = resolve_semantic_command(match.intent, raw_text)
-            if resolved is not None and await self._readonly.dispatch_match(event, context, resolved):
-                return
-            if dialogue_allowed:
-                self._diagnostics.record("route", "PASS")
-            return
-        if not dialogue_allowed:
-            return
-
-        async def _reuse_semantic(_text: str) -> str:
-            return match.intent
-
-        result = await select_dialogue(
-            event.get_message_str(),
+    def _select_inbound_dialogue(self, text: str, context: DialogueContext, **options):
+        return select_dialogue(
+            text,
             self._persona,
             context,
             self._state,
             local_timezone=self._timezone,
             conversation_cooldown_s=self._conversation_cooldown_s,
-            semantic=_reuse_semantic,
+            **options,
         )
-        self._diagnostics.record("route", result.decision.reason_code)
-        if self._terminated:
-            return
-        if result.state_status == "DUPLICATE_MESSAGE":
-            event.should_call_llm(True)
-        if result.decision.kind != "DIALOGUE" or result.reply is None:
-            return
-
-        # 宿主默认链路只在唤醒消息上请求模型；本地已接管的消息必须明确抑制它。
-        event.should_call_llm(True)
-        yield event.plain_result(str(result.reply["text"]))
 
     @staticmethod
     def _context_for(event: AstrMessageEvent) -> DialogueContext | None:
